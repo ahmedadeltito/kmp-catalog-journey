@@ -10,7 +10,7 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
-> **You are on `week-02-design-patterns`.** Week 1 + a Search feature (Strategy + Factory), State-driven CTA on Detail, and a two-decorator repository stack (Logging + Retrying). Two-tab bottom nav, 80 unit tests. Read [`docs/branches/week-02-design-patterns.md`](docs/branches/week-02-design-patterns.md) for the full walkthrough.
+> **You are on `week-03a-modular-structure`.** Same 80 tests, same three screens — but the single `:app` module has been split into eleven modules following the course's suffix-based taxonomy (`-api`/`-impl`/`-feature` + shared `:kernel`/`:ui-common`/`:testing`). Zero behavioural change; the diff is the lesson. Read [`docs/branches/week-03a-modular-structure.md`](docs/branches/week-03a-modular-structure.md) for the full walkthrough.
 
 ---
 
@@ -134,16 +134,27 @@ kmp-catalog-journey/
 │   ├── RESTDB_SETUP.md                ← backend setup
 │   └── branches/
 │       ├── week-01-feature-design.md
-│       └── week-02-design-patterns.md ← this branch, explained
-└── app/                               ← single-module Android app
-    └── src/main/kotlin/com/ahmedadeltito/catalog/
-        ├── domain/  {model, error, port, search, usecase}
-        ├── data/    {ProductRepository, decorator/, remote/}
-        ├── ui/      {common, list, detail, search, nav, theme}
-        └── AppContainer.kt  CatalogApp.kt  MainActivity.kt
+│       ├── week-02-design-patterns.md
+│       └── week-03a-modular-structure.md    ← this branch, explained
+│
+├── app/                               ← thin Android application shell (MainActivity, nav, Application)
+├── kernel/                            ← the composition root (KernelContainer + AndroidLogSink)
+├── ui-common/                         ← theme + ProductImage + shared UI helpers
+│
+├── feature-list/                      ← Product List screen + ViewModel
+├── feature-detail/                    ← Product Detail screen + StockCta + ViewModel
+├── feature-search/                    ← Search screen + ViewModel
+│
+├── catalog-api/                       ← pure Kotlin: domain models + ports + use cases
+├── catalog-impl/                      ← pure Kotlin: ProductRepository + decorators + DTO + mapper
+│
+├── network-api/                       ← pure Kotlin: ServiceFactory contract
+├── network-impl/                      ← pure Kotlin: Retrofit + OkHttp + Moshi (isolated here)
+│
+└── testing/                           ← pure Kotlin: SampleProducts + FakeProductRepository + MainDispatcherRule
 ```
 
-Multi-module split arrives on `week-03a-modular-structure`.
+Dagger arrives on `week-03b-di-dagger` — same modules, but wiring becomes multibindings.
 
 ---
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="list_title">Products</string>
+    <string name="list_empty_title">No products yet</string>
+    <string name="list_empty_body">Once your restdb collection has items, they will show up here.</string>
+    <string name="list_error_title">Could not load products</string>
+    <string name="list_error_retry">Retry</string>
+</resources>
