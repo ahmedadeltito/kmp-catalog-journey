@@ -1,0 +1,374 @@
+# Branch Guide
+
+Nine branches, cumulative — each has everything from previous weeks PLUS the current week's concepts. Read this doc top-to-bottom to understand the journey, or jump to any branch below to see the code at that point.
+
+## How to navigate
+
+**Explore a single branch:**
+```bash
+git checkout week-04-offline-first
+./gradlew installDebug
+```
+
+**Compare two branches (see the DIFF as the teaching material):**
+```bash
+git diff week-03b-di-dagger..week-04-offline-first
+```
+Or on GitHub, open the branch and click the "Compare" button.
+
+**Follow the PRs:**
+Every branch has an associated PR (`week-XX → previous-branch`) with a teaching-oriented body: what this teaches, diff summary, linked reference doc, and a "try it yourself" challenge. See the [Pull Requests](https://github.com/ahmedadeltito/kmp-catalog-journey/pulls?q=is%3Apr) tab.
+
+**Tags for quick lookup:**
+Every branch also has a git tag (`v1.0-week1`, `v2.0-week2`, etc.) if you prefer detached HEAD reviews.
+
+---
+
+## The 9 branches
+
+### `main` — the starting point
+
+**Ships:** PRD + this branch guide + architecture overview + restdb.io setup guide + AI conventions + LICENSE.
+**No code yet.** This is the docs-only starting branch.
+
+**What to read here:**
+- `README.md` — the project intro
+- `docs/PRD.md` — what we're building and why
+- `docs/RESTDB_SETUP.md` — set up your database (10 min)
+- `docs/ARCHITECTURE.md` — the target architecture we're building toward
+
+**When you're done reading:** `git checkout week-01-feature-design`.
+
+---
+
+### `week-01-feature-design` — Feature Design Principles
+
+**Adds:** Product List + Product Detail as a **single Android module**.
+
+**What this teaches:** A well-designed feature can exist inside a monolith. Multi-module isn't the ONLY answer — feature design principles apply at any scale.
+
+Structure:
+```
+app/
+├── src/main/kotlin/com/ahmedadeltito/catalog/
+│   ├── CatalogApp.kt
+│   ├── domain/
+│   │   ├── model/Product.kt
+│   │   ├── port/ProductRepositoryPort.kt
+│   │   └── usecase/ListProductsUseCase.kt, GetProductUseCase.kt
+│   ├── data/
+│   │   ├── remote/{RestdbProductApiService.kt, ProductDto.kt}
+│   │   └── ProductRepository.kt
+│   ├── ui/
+│   │   ├── theme/
+│   │   ├── list/{ProductListScreen.kt, ProductListViewModel.kt, ProductListUiState.kt}
+│   │   └── detail/{ProductDetailScreen.kt, ProductDetailViewModel.kt, ProductDetailUiState.kt}
+│   └── MainActivity.kt
+```
+
+**Key patterns demonstrated:**
+- Domain layer with no framework imports
+- UDF (`StateFlow<UiState>` + `onIntent(UiIntent)`)
+- Constructor injection (manual, no Dagger yet)
+- Sealed `UiState` covering Empty / Loading / Loaded / Error
+- Unit tests for use cases + view models
+
+**Reference:** `Feature Design Principles — Anatomy of a Production-Ready Feature Module` deck + doc.
+
+**Try it yourself:** Add a "recently viewed" list to Product Detail without breaking the UDF pattern.
+
+---
+
+### `week-02-design-patterns` — Mobile Design Patterns
+
+**Adds:** Search feature + Sort + Filter (Strategy pattern) + State pattern in Product Detail + Factory pattern for API service + Decorator for logging.
+
+**What this teaches:** Design patterns applied to REAL flows. Not textbook memorization — pattern SELECTION based on the problem.
+
+Additions:
+- `ui/search/` — new screen with sort/filter controls
+- `domain/usecase/SearchProductsUseCase.kt`
+- `domain/sort/SortStrategy.kt` (sealed hierarchy: ByPrice, ByRating, ByRelevance)
+- `domain/filter/ProductFilter.kt` (sealed: InStockOnly, MinRating)
+- `ui/detail/DetailScreenState.kt` (State pattern: Loading, Loaded, Refreshing, Error)
+- `data/remote/ApiServiceFactory.kt` (Factory)
+- `data/remote/LoggingApiServiceDecorator.kt` (Decorator)
+
+**Reference:** `Mobile Design Patterns — Applied, Not Academic` deck + doc.
+
+**Try it yourself:** Add a "sort by favorite count" strategy. Then add a filter combinator that ANDs multiple filters.
+
+---
+
+### `week-03a-modular-structure` — Modular Structure
+
+**Adds:** Refactor the monolith into **multi-module Gradle project**. No new features — pure restructuring.
+
+New modules:
+```
+core/
+├── network-api/            (ProductApiService interface, DTOs)
+├── network-impl/           (Retrofit + OkHttp setup)
+├── network-plugin/         (Dagger module — but Dagger arrives in week-03b, pre-wired manually)
+├── analytics-api/
+├── analytics-impl/
+├── logging-api/
+├── logging-impl/
+└── ...
+
+kernel-api/                 (KernelComponent interface, FeatureRegistration)
+kernel-impl/                (KernelComponent implementation)
+kernel-plugin/              (kernel Dagger setup)
+
+features/
+├── product-catalog-feature/
+├── product-catalog-plugin/
+├── product-catalog-toggles/
+├── search-feature/
+├── search-plugin/
+└── search-toggles/
+
+app/                        (thin — just the entry point)
+```
+
+**Key patterns demonstrated:**
+- The 5-suffix taxonomy (-api / -impl / -plugin / -toggles / -feature)
+- Additive feature registration (add a feature by adding a module, not editing central code)
+- Dependency direction enforced by Gradle
+- Version catalog (`libs.versions.toml`) for shared dependency management
+
+**Reference:** `Modular Structure — Designing a Scalable Multi-Module App` deck + doc + `Diagrams — Modular Structure.md`.
+
+**Try it yourself:** Add a `settings-feature` following the same 3-module pattern. Wire it into the bottom nav.
+
+---
+
+### `week-03b-di-dagger` — DI + Dagger
+
+**Adds:** Replace manual DI with **proper Dagger 2 wiring**. FeatureDependencies factory, multibindings, custom scopes.
+
+Changes per feature:
+```
+product-catalog-plugin/
+├── ProductCatalogFeatureDependencies.kt        (interface — what feature needs from kernel)
+├── ProductCatalogFeatureDependenciesFactory.kt (bridge from kernel to feature)
+├── ProductCatalogFeatureComponent.kt           (Dagger @Component)
+├── ProductCatalogFeatureModule.kt              (Dagger @Module)
+└── ProductCatalogFeatureRegistration.kt        (adds to kernel Set<FeatureRegistration>)
+```
+
+**Key patterns demonstrated:**
+- Constructor injection (`@Inject constructor(...)`) everywhere
+- `@Binds` vs `@Provides` (correct usage of each)
+- Custom scopes: `@KernelScope` (Singleton alias), `@FeatureScope` per feature
+- Custom qualifiers (`@IoDispatcher`, `@MainDispatcher` — no `@Named("string")`)
+- Multibindings — `@IntoSet` for features, `@IntoMap` for deep links
+- Component composition — `dependencies = [FeatureDeps::class]` for feature isolation
+- `@BindsInstance` for runtime values
+
+**Reference:** `Dependency Injection & Dagger — DI in a Plugin Architecture` deck + `Dependency Boundaries` doc + `Diagrams — DI & Dagger.md`.
+
+**Try it yourself:** Replace `Set<FeatureRegistration>` with `Map<String, FeatureRegistration>` using `@IntoMap`. Compare the trade-offs.
+
+---
+
+### `week-04-offline-first` — Offline-First Data
+
+**Adds:** Favorites feature + Room caching + reactive `StateFlow` cache + optimistic updates with rollback + WorkManager for durable writes.
+
+New:
+- `features/favorites-feature/`, `favorites-plugin/`, `favorites-toggles/`
+- `core/storage-api/`, `storage-impl/`, `storage-plugin/` (Room database)
+- `data/cache/ProductCache.kt` — reactive cache port
+- `data/cache/RoomProductCache.kt` — Room-backed impl
+- Optimistic favorite toggle in `FavoritesRepository`
+- `SyncFavoriteWorker.kt` — WorkManager background sync
+
+**Key patterns demonstrated:**
+- Cache as source of truth — UI reads cache, network writes cache
+- `Flow<T>` from `@Query` for reactive updates
+- Optimistic writes: save original → write optimistic → try network → rollback + emit error on failure
+- WorkManager with `setUniqueWork(name)`, exponential backoff, network constraint
+- `supervisorScope` for partial loads
+- Typed domain errors — `NetworkUnavailable`, `NotFound`, `RateLimited`
+- `SharedFlow<ErrorEvent>` for user-visible error surfacing
+
+**Reference:** `Offline-First Done Right — Local-First Data Design, Sync & Background Retry` deck + `Local-First Data Design` doc + `Diagrams — Offline-First.md`.
+
+**Try it yourself:** Add optimistic quantity updates to (a placeholder for) Cart. Handle the case where two rapid taps race.
+
+---
+
+### `week-05-hexagonal-plugin` — Hexagonal + Plugin Architecture
+
+**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests.
+
+New:
+- `features/cart-feature/`, `cart-plugin/`, `cart-toggles/`
+- `shared-api/` — cross-feature ports (`ProductLookupPort`, `AnalyticsEventsPort`)
+- `plugins/analytics-events-plugin/` — collects events from all features via `@IntoSet`
+- `plugins/deep-links-plugin/` — routes deep links via `@IntoMap<String, DeepLinkHandler>`
+- Contract tests for every port with ≥2 implementations
+- `TestKernelComponent` in `test-utils` module
+
+**Key patterns demonstrated:**
+- Cross-feature communication ONLY through shared-api ports (never direct feature-to-feature import)
+- Contract tests: same abstract test class runs against fake AND real implementations
+- Plugin architecture — behavior added by adding a plugin module, no central registry to edit
+- Wide-boundary integration tests using `TestKernelComponent`
+
+**Reference:** `Hexagonal & Plugin Architecture — Ports, Adapters & Replaceable Implementations` deck + doc + `Diagrams — Hexagonal & Plugin Architecture.md`.
+
+**Try it yourself:** Add a `notifications-plugin` that listens to analytics events via a `Flow` port and shows in-app toasts.
+
+---
+
+### `week-06-kmp-adoption` — KMP Adoption
+
+**Adds:** Extract `product-catalog-shared` KMP module — domain models, use cases, port interfaces, ViewModels all move to `commonMain`.
+
+Changes:
+- New `product-catalog-shared/` module with `commonMain` + `androidMain` + `iosMain` source sets
+- Ktor replaces Retrofit (KMP-friendly HTTP)
+- SQLDelight replaces Room (in shared module — Room stays for pure-Android features)
+- kotlinx.serialization replaces Moshi
+- Kermit replaces Timber
+- Android-side wiring stays largely the same — features now import from the shared module
+- iOS framework build: `./gradlew :product-catalog-shared:linkPodReleaseFrameworkIosSimulatorArm64` succeeds
+- CocoaPods podspec published for iOS consumption
+
+**Key patterns demonstrated:**
+- What moves to `commonMain` (pure Kotlin, use cases, ports, ViewModels)
+- What stays platform (framework adapters — Room stays Android-only in some features)
+- Interface injection > `expect / actual` for testable platform behavior
+- `commonTest` uses `kotlin.test` for multi-platform test coverage
+- Library swaps at the KMP boundary (Retrofit → Ktor, Room → SQLDelight)
+
+**Reference:** `KMP Adoption — Sharing Business Logic Across Platforms` deck + doc + `Diagrams — KMP Adoption.md`.
+
+**Try it yourself:** Extract the `favorites-feature` domain into the shared module. Keep the Android-specific WorkManager sync in `androidMain`.
+
+---
+
+### `week-07-cmp-full-stack` — Compose Multiplatform + iOS Shell
+
+**Adds:** ProductList + ProductDetail Composables move to `commonMain`. iOS gets a SwiftUI shell that hosts them via `ComposeUIViewController`. Profile feature is added — native SwiftUI on iOS to demonstrate the hybrid pattern.
+
+Changes:
+- `ProductListScreen` and `ProductDetailScreen` move to `product-catalog-shared/src/commonMain/kotlin/...`
+- New `iosApp/` folder — a minimal Xcode project with SwiftUI + `ComposeUIViewController`
+- New `features/profile-feature/` — Android-side Compose implementation
+- Native iOS `ProfileView.swift` in `iosApp/` — the hybrid demo
+- Bottom nav on both platforms — 4 tabs (Home, Search, Favorites, Cart) + Profile
+
+**Key patterns demonstrated:**
+- Full-stack mobile — one shared UI codebase running on Android AND iOS
+- Skia rendering on iOS via CMP
+- `ComposeUIViewController` → `UIViewControllerRepresentable` bridging
+- Hybrid CMP adoption — some features shared Compose, some native SwiftUI
+- Xcode build phases integrating Kotlin framework
+
+**Reference:** `Compose Multiplatform — Shared UI with iOS Minimal Implementation` deck + doc + `Diagrams — Compose Multiplatform.md`.
+
+**Try it yourself:** Add a settings screen. Ship it as shared Compose on Android but native SwiftUI on iOS.
+
+---
+
+### `week-09-testing` — Comprehensive Testing
+
+**Adds:** Full test pyramid across every feature. Explicit demonstration of unit + integration + snapshot + contract + wide-boundary + KMP commonTest.
+
+New:
+- Every feature has its 4 states covered by snapshots
+- `TestKernelComponent` has full assertion hooks (`spyAnalytics`, `fakeApi`, `capturedWorkRequests`)
+- Contract tests for every port with ≥2 implementations
+- Property-based tests (Kotest) for mappers and pricing logic
+- CI workflow with tiered runs (`.github/workflows/`)
+- Roborazzi baseline PNGs committed
+- Flaky-test tracker script
+
+**Key patterns demonstrated:**
+- The full testing pyramid ratio: many unit / substantial integration / snapshot per screen / contract per port / few e2e
+- Snapshot testing four states per screen
+- Contract test pattern (fake + real satisfying same abstract test)
+- Wide-boundary integration tests as executable documentation
+- CI tiering (pre-commit → PR tier 1 → PR tier 2 → nightly → release)
+
+**Reference:** `Testing Strategies — Building a Test Suite That Proves Confidence` deck + `Testing Strategies_ From Unit to Wide-Boundary.md` doc + `Diagrams — Testing Strategies.md`.
+
+**Try it yourself:** Take a feature you added in the earlier "try it yourself" prompts and write its full test pyramid.
+
+---
+
+## How the PRs are structured
+
+Every branch merges into the previous week's branch (not into main). This preserves the diff as teaching material.
+
+Each PR body has:
+
+```markdown
+## What this teaches
+[1-paragraph explanation of the week's concept]
+
+## Diff summary
+- Added: N files, X lines
+- Modified: N files, X lines
+- Removed: N files, X lines
+- Key changes: [bulleted list of the important stuff]
+
+## Reference material
+- Deck: [link to Google Slides]
+- Doc: [link to .md file in course workspace]
+- Diagrams: [link to Mermaid diagrams doc]
+
+## Try it yourself
+[The homework prompt — a specific extension a student can attempt before comparing to my solution]
+
+## What's next
+[1-2 sentences on what week-XX+1 will add]
+```
+
+---
+
+## Contributing to the sample app
+
+- **Bug reports:** open an issue with the branch name and reproduction steps.
+- **Improvements:** open a PR against the SPECIFIC BRANCH you're improving, not main.
+- **New week ideas:** open a discussion first — additional weeks (Testing was Week 9, added later) may follow the same numbered pattern.
+
+---
+
+## Quick reference — commands
+
+```bash
+# List all branches
+git branch -a
+
+# Check out a specific week
+git checkout week-04-offline-first
+
+# See what changed from the previous week
+git diff week-03b-di-dagger..HEAD
+
+# See only file paths that changed
+git diff --stat week-03b-di-dagger..HEAD
+
+# Run the app
+./gradlew installDebug
+
+# Run all tests
+./gradlew test
+
+# Run snapshot tests (from Week 9)
+./gradlew verifyRoborazziDebug
+
+# Regenerate snapshot baselines (after intentional UI change)
+./gradlew recordRoborazziDebug
+
+# Build the iOS framework (from Week 6 onwards)
+./gradlew :product-catalog-shared:linkPodReleaseFrameworkIosSimulatorArm64
+```
+
+---
+
+*See you in the code.*

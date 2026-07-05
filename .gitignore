@@ -1,0 +1,70 @@
+### Android / Kotlin ###
+*.iml
+.gradle/
+build/
+**/build/
+captures/
+.externalNativeBuild
+.cxx/
+
+### Local configuration ###
+local.properties
+!local.properties.template
+*.jks
+*.keystore
+
+### IDE — Android Studio / IntelliJ ###
+.idea/
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+*.ipr
+*.iws
+
+### IDE — VS Code / Cursor ###
+.vscode/
+!.vscode/settings.template.json
+
+### IDE — Xcode (for Week 7 iOS shell) ###
+xcuserdata/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+DerivedData/
+Pods/
+*.xcodeproj/xcuserdata/
+
+### KMP / CMP ###
+kotlin-js-store/
+.kotlin/
+
+### Node (for any tooling scripts) ###
+node_modules/
+npm-debug.log*
+
+### macOS ###
+.DS_Store
+.AppleDouble
+.LSOverride
+
+### Test artifacts ###
+### Roborazzi diff images live in test source sets but should not be committed by default when generated locally
+build/reports/
+build/test-results/
+build/outputs/roborazzi/
+
+### JVM / JDK ###
+hs_err_pid*.log
+replay_pid*.log
+
+### Coverage ###
+jacoco.exec
+coverage/
+
+### AI Conventions Pack — kept locally, NOT published (paid-course material) ###
+### These files exist on disk to help AI tools work efficiently in this repo,
+### but are shared separately with enrolled students only.
+AGENTS.md
+.cursor/
+.claude/
+.windsurfrules
+.github/copilot-instructions.md
+ai-conventions/

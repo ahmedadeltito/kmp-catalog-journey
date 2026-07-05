@@ -1,0 +1,15 @@
+# Copy this file to `local.properties` (which is gitignored) and fill in your own values.
+# See `docs/RESTDB_SETUP.md` for how to obtain a restdb.io database URL and API key.
+
+## Android SDK path (Android Studio auto-populates this)
+sdk.dir=/Users/YOUR_USERNAME/Library/Android/sdk
+
+## restdb.io backend configuration
+## - Get these values by following docs/RESTDB_SETUP.md
+## - Every student has their own database — do NOT share these values
+restdb.baseUrl=https://YOUR_DB_NAME.restdb.io/rest/
+restdb.apiKey=YOUR_API_KEY_HERE
+
+## Optional — enable extra logging in debug builds
+debug.logNetwork=true
+debug.logAnalytics=false
