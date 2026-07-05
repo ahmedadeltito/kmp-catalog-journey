@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Base theme used while the app initializes and Compose takes over.
+        The real theme is applied inside Compose via CatalogTheme{}.
+    -->
+    <style name="Theme.CatalogJourney" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#1a1a2e</item>
+        <item name="android:navigationBarColor">#1a1a2e</item>
+        <item name="android:windowBackground">#1a1a2e</item>
+    </style>
+</resources>

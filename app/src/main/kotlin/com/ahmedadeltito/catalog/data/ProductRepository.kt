@@ -1,0 +1,41 @@
+package com.ahmedadeltito.catalog.data
+
+import com.ahmedadeltito.catalog.data.remote.RestdbProductApiService
+import com.ahmedadeltito.catalog.data.remote.mapper.ProductMapper.toDomain
+import com.ahmedadeltito.catalog.data.remote.mapper.ProductMapper.toDomainOrNull
+import com.ahmedadeltito.catalog.data.remote.toDomainError
+import com.ahmedadeltito.catalog.domain.model.Product
+import com.ahmedadeltito.catalog.domain.model.ProductId
+import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
+
+/**
+ * Week 1 adapter: talks straight to restdb. Later weeks will swap this out (or wrap it in a
+ * decorator) without changing the port or anything above it.
+ *
+ * Responsibilities kept **inside** the repository:
+ *  - Calling the remote API.
+ *  - Mapping DTOs to domain models (via `ProductMapper`).
+ *  - Mapping framework exceptions to `DomainError` (via `toDomainError`).
+ *
+ * Responsibilities kept **outside** the repository:
+ *  - Business rules (belong in use cases).
+ *  - UI concerns like formatting money (belong in ViewModels).
+ */
+class ProductRepository(
+    private val api: RestdbProductApiService
+) : ProductRepositoryPort {
+
+    override suspend fun listProducts(): List<Product> = try {
+        api.listProducts().mapNotNull { it.toDomainOrNull() }
+    } catch (t: Throwable) {
+        throw t.toDomainError()
+    }
+
+    override suspend fun getProduct(id: ProductId): Product = try {
+        api.getProduct(id.value).toDomain()
+    } catch (t: Throwable) {
+        // Restdb answers a missing id with 404 → mapper turns it into DomainError.NotFound.
+        // If the row exists but is malformed, ProductMapper.toDomain throws DomainError.Parsing.
+        throw t.toDomainError()
+    }
+}

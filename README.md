@@ -10,6 +10,8 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
+> **You are on `week-01-feature-design`.** A single-module Android app with Product List + Product Detail, wired to restdb.io, and 28 unit tests. Read [`docs/branches/week-01-feature-design.md`](docs/branches/week-01-feature-design.md) for the full walkthrough of what this branch teaches and how it maps to the Week 1 slide deck.
+
 ---
 
 ## Why this repo exists
@@ -115,20 +117,29 @@ The point is not to copy my branch — it's to attempt the transformation yourse
 
 ---
 
-## Repo layout (from the `main` branch)
+## Repo layout (this branch)
 
 ```
 kmp-catalog-journey/
-├── README.md                  ← you are here
+├── README.md                          ← you are here
 ├── LICENSE
-├── local.properties.template  ← template for restdb.io keys
+├── local.properties.template          ← template for restdb.io keys
+├── settings.gradle.kts / build.gradle.kts / gradle.properties
+├── gradle/libs.versions.toml          ← version catalog
+├── gradlew, gradlew.bat, gradle/wrapper/
 ├── docs/
-│   ├── PRD.md                 ← product requirements
-│   ├── ARCHITECTURE.md        ← target architecture
-│   ├── BRANCH_GUIDE.md        ← detailed branch walkthrough
-│   └── RESTDB_SETUP.md        ← backend setup
-└── (Android + KMP source starting from week-01 branch)
+│   ├── PRD.md                         ← product requirements
+│   ├── ARCHITECTURE.md                ← target architecture
+│   ├── BRANCH_GUIDE.md                ← detailed branch walkthrough
+│   ├── RESTDB_SETUP.md                ← backend setup
+│   └── branches/
+│       └── week-01-feature-design.md  ← this branch, explained
+└── app/                               ← single-module Android app
+    └── src/main/kotlin/com/ahmedadeltito/catalog/
+        ├── domain/  data/  ui/  AppContainer.kt  CatalogApp.kt  MainActivity.kt
 ```
+
+Multi-module split arrives on `week-03a-modular-structure`.
 
 ---
 
