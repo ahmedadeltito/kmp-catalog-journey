@@ -17,8 +17,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.ahmedadeltito.catalog.AppContainer
 import com.ahmedadeltito.catalog.domain.model.ProductId
+import com.ahmedadeltito.catalog.kernel.KernelContainer
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailScreen
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
 import com.ahmedadeltito.catalog.ui.list.ProductListScreen
@@ -31,7 +31,7 @@ import com.ahmedadeltito.catalog.ui.theme.CatalogTextPrimary
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextSecondary
 
 @Composable
-fun AppNavigation(container: AppContainer) {
+fun AppNavigation(container: KernelContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route

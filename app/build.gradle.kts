@@ -1,10 +1,17 @@
 import java.util.Properties
 
+// :app — the Android application shell. Deliberately thin now that Week 3A has moved the
+// composition root into :kernel and every feature into its own module. What lives here:
+//   * `Application` subclass + `MainActivity`
+//   * Top-level `NavHost` that wires routes to `feature-*` screens
+//   * BuildConfig for restdb credentials from `local.properties`
+//   * Launcher icon + `app_name` string
+//
+// Everything else — data, domain, decorators, ViewModels, theme — lives one module deeper.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.ksp)
 }
 
 // Load local.properties to read restdb credentials without hardcoding them in Git.
@@ -23,8 +30,8 @@ android {
         applicationId = "com.ahmedadeltito.catalog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-week1"
+        versionCode = 3
+        versionName = "0.3.0-week3a"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -68,7 +75,18 @@ android {
 }
 
 dependencies {
-    // AndroidX + Lifecycle
+    // ---- Kernel + features -----------------------------------------------------------------
+    // :app talks to :kernel for the container and to :feature-* for the screens it renders.
+    // Notably, :app has NO dependency on :catalog-impl / :network-impl — that isolation is
+    // the whole point of Week 3A.
+    implementation(project(":kernel"))
+    implementation(project(":feature-list"))
+    implementation(project(":feature-detail"))
+    implementation(project(":feature-search"))
+    implementation(project(":ui-common"))
+    implementation(project(":catalog-api"))       // for ProductId in the nav args
+
+    // ---- Android runtime -------------------------------------------------------------------
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -78,28 +96,13 @@ dependencies {
     // Compose — via BOM
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // Coroutines
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.coroutines.android)
-
-    // Network
-    implementation(libs.retrofit.core)
-    implementation(libs.retrofit.converter.moshi)
-    implementation(libs.okhttp.core)
-    implementation(libs.okhttp.logging)
-    implementation(libs.moshi.core)
-    ksp(libs.moshi.kotlin.codegen)
-
-    // Image loading
-    implementation(libs.coil.compose)
-
-    // Unit tests
+    // Unit tests — :app itself has almost nothing to test now (the container is a kernel concern),
+    // but we keep the dependencies wired for future smoke tests.
+    testImplementation(project(":testing"))
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)

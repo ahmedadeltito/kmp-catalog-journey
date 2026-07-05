@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_back">Back</string>
+    <string name="detail_price_prefix">Price</string>
+    <string name="detail_error_title">Could not load product</string>
+    <string name="detail_error_retry">Retry</string>
+</resources>
