@@ -60,7 +60,7 @@ Every branch from Week 1 onward uses this collection.
 
 ## Step 4 — Create the `orders` collection (Week 5+)
 
-If you're only working on Weeks 1–4, skip this and come back later.
+If you're only working on Weeks 1–4, **skip this entirely** and come back when you get to the Cart feature in Week 5. Weeks 1–4 do not touch `orders`.
 
 1. **Collections → New Collection** → name it `orders`.
 2. Add these fields:
@@ -68,15 +68,24 @@ If you're only working on Weeks 1–4, skip this and come back later.
 | Field name | Type | Required | Notes |
 | :---- | :---- | :---- | :---- |
 | `deviceId` | Text | ✅ | Anonymous ID stored on the client |
-| `items` | Sub-Objects | ✅ | Array of item objects (schema below) |
+| `items` | **json** (under "Custom types") | ✅ | Line items array — see shape below |
 | `status` | Text | ✅ | Default: `"active"` |
 
-3. For the `items` sub-object, add fields:
-   - `productId` (Text, required)
-   - `quantity` (Number, required)
-   - `priceCentsAtTime` (Number, required)
+3. For the `items` field, pick the **`json`** type (Custom types section in the field dialog). We store the array shape ourselves rather than model it as a child collection — it keeps the schema simple, and lets us snapshot the price per line item so historical orders don't shift when product prices change later.
+
+   Each element in the `items` JSON array looks like:
+
+   ```json
+   {
+     "productId": "6820aa11ccddeeff00112233",
+     "quantity": 2,
+     "priceCentsAtTime": 12999
+   }
+   ```
 
 4. Save.
+
+> Why not restdb's "child collection" (relations) for `items`? Restdb's relations shine when you need to query orders by *any* item's `productId` server-side. We aggregate cart data client-side (Week 5's Cart is a local-first feature), so the query pressure lives on-device — a plain `json` blob is the simpler shape.
 
 ---
 

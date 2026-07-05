@@ -38,10 +38,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.ahmedadeltito.catalog.R
 import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
+import com.ahmedadeltito.catalog.ui.common.ProductImage
 import com.ahmedadeltito.catalog.ui.theme.CatalogAccent
 import com.ahmedadeltito.catalog.ui.theme.CatalogBackground
 import com.ahmedadeltito.catalog.ui.theme.CatalogError
@@ -225,12 +225,11 @@ private fun ProductRow(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = product.imageUrl,
+            ProductImage(
+                imageUrl = product.imageUrl,
                 contentDescription = product.name,
-                modifier = Modifier
-                    .size(72.dp)
-                    .background(CatalogBackground, RoundedCornerShape(8.dp))
+                modifier = Modifier.size(72.dp),
+                cornerRadius = 8
             )
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {

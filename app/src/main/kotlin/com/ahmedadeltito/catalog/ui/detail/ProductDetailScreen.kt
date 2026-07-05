@@ -35,9 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.ahmedadeltito.catalog.R
 import com.ahmedadeltito.catalog.domain.model.Product
+import com.ahmedadeltito.catalog.ui.common.ProductImage
 import com.ahmedadeltito.catalog.ui.list.formatPrice
 import com.ahmedadeltito.catalog.ui.theme.CatalogAccent
 import com.ahmedadeltito.catalog.ui.theme.CatalogBackground
@@ -151,13 +151,13 @@ private fun DetailBody(product: Product, padding: PaddingValues) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        AsyncImage(
-            model = product.imageUrl,
+        ProductImage(
+            imageUrl = product.imageUrl,
             contentDescription = product.name,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
-                .background(CatalogAccent.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                .height(240.dp),
+            cornerRadius = 16
         )
         Spacer(Modifier.height(20.dp))
         Text(

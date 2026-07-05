@@ -34,6 +34,7 @@ com.ahmedadeltito.catalog
 │   └── remote/{ApiService, AuthInterceptor, ErrorMapper, dto/, mapper/}
 └── ui/
     ├── theme/                 — dark minimal, course palette
+    ├── common/ProductImage    — network image with loading/error states
     ├── list/                  — screen + VM + state + intent + nav event
     ├── detail/                — screen + VM + state + intent + nav event
     └── nav/                   — Destinations + AppNavigation
@@ -51,6 +52,7 @@ com.ahmedadeltito.catalog
 - **Port + adapter** — the domain sees `ProductRepositoryPort`, not `ProductRepository`, not Retrofit.
 - **DTO ≠ Domain** — `ProductDto` absorbs the wire format's messiness; `ProductMapper` is the one place we make peace with it.
 - **One-shot events vs state** — navigation is a `Channel` event, not part of `UiState`.
+- **Every state gets a UI** — even network images: `ProductImage` renders a spinner while loading, a broken-image icon on failure (with the error logged), and a placeholder frame when the URL is null. Same principle as sealed `UiState` — no silent failures.
 
 ---
 
