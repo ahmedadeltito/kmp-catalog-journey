@@ -16,7 +16,10 @@ class ProductMapperTest {
         priceCents = 29900,
         currency = "USD",
         imageUrl = "https://example.com/img/headphones.jpg",
-        inStock = true
+        inStock = true,
+        rating = 4.7,
+        category = "Electronics",
+        stockCount = 12
     )
 
     @Test
@@ -38,7 +41,10 @@ class ProductMapperTest {
             priceCents = null,
             currency = null,
             imageUrl = null,
-            inStock = null
+            inStock = null,
+            rating = null,
+            category = null,
+            stockCount = null
         )
 
         val product = partial.toDomain()
@@ -48,6 +54,31 @@ class ProductMapperTest {
         assertThat(product.currency).isEqualTo("USD")
         assertThat(product.imageUrl).isNull()
         assertThat(product.inStock).isTrue()
+        assertThat(product.rating).isEqualTo(0.0)
+        assertThat(product.category).isEqualTo("uncategorised")
+        assertThat(product.stockCount).isNull()
+    }
+
+    @Test
+    fun `normalises category to lowercase trimmed`() {
+        assertThat(goodDto.copy(category = "  ELECTRONICS  ").toDomain().category)
+            .isEqualTo("electronics")
+        assertThat(goodDto.copy(category = "").toDomain().category)
+            .isEqualTo("uncategorised")
+    }
+
+    @Test
+    fun `clamps rating into the 0 to 5 range`() {
+        assertThat(goodDto.copy(rating = -1.0).toDomain().rating).isEqualTo(0.0)
+        assertThat(goodDto.copy(rating = 7.5).toDomain().rating).isEqualTo(5.0)
+        assertThat(goodDto.copy(rating = 3.4).toDomain().rating).isEqualTo(3.4)
+    }
+
+    @Test
+    fun `treats negative stockCount as null (schema noise)`() {
+        assertThat(goodDto.copy(stockCount = -3).toDomain().stockCount).isNull()
+        assertThat(goodDto.copy(stockCount = 0).toDomain().stockCount).isEqualTo(0)
+        assertThat(goodDto.copy(stockCount = 42).toDomain().stockCount).isEqualTo(42)
     }
 
     @Test

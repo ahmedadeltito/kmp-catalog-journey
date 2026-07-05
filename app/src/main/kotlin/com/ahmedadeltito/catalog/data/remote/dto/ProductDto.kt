@@ -19,5 +19,8 @@ data class ProductDto(
     @Json(name = "priceCents") val priceCents: Long?,
     @Json(name = "currency") val currency: String?,
     @Json(name = "imageUrl") val imageUrl: String?,
-    @Json(name = "inStock") val inStock: Boolean?
+    @Json(name = "inStock") val inStock: Boolean?,
+    @Json(name = "rating") val rating: Double?,
+    @Json(name = "category") val category: String?,
+    @Json(name = "stockCount") val stockCount: Int?
 )

@@ -48,9 +48,10 @@ Every branch from Week 1 onward uses this collection.
 | `priceCents` | Number | ✅ | Integer only |
 | `currency` | Text | ✅ | Default value: `"USD"` |
 | `imageUrl` | Text | ✅ | URL to product image |
-| `category` | Text | ✅ | Simple string like "electronics" |
+| `category` | Text | ✅ | Simple string like "electronics", "kitchen", "fitness" — used for `category:xxx` search from Week 2 |
 | `inStock` | Boolean | ✅ | Default: `true` |
-| `rating` | Number | ✅ | Decimal (0.0–5.0) |
+| `rating` | Number | ✅ | Decimal (0.0–5.0) — powers the "Top rated" sort from Week 2 |
+| `stockCount` | Number | ⬜ optional | Integer. If present, drives the Week 2 State pattern: `0` = OutOfStock, `1..5` = LowStock (with a "Only N left" CTA), `>5` = InStock. If missing, the app falls back to the boolean `inStock` flag. |
 
 `_id` and `createdAt` are added automatically by restdb — you don't need to configure them.
 

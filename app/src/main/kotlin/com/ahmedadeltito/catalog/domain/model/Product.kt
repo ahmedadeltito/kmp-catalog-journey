@@ -14,5 +14,8 @@ data class Product(
     val priceCents: Long,
     val currency: String,
     val imageUrl: String?,
-    val inStock: Boolean
+    val inStock: Boolean,
+    val rating: Double,          // 0.0 – 5.0, source of the ByRatingDesc sort strategy
+    val category: String,        // normalised to lowercase for consistent comparison
+    val stockCount: Int? = null  // nullable — restdb might not carry it; derived StockState degrades gracefully
 )

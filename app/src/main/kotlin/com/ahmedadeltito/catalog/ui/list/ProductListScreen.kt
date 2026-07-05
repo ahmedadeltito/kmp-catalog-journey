@@ -55,6 +55,7 @@ import com.ahmedadeltito.catalog.ui.theme.CatalogTheme
 @Composable
 fun ProductListScreen(
     onOpenProduct: (ProductId) -> Unit,
+    contentPadding: PaddingValues,
     viewModel: ProductListViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -68,6 +69,8 @@ fun ProductListScreen(
         }
     }
 
+    // Shell owns the bottom bar; this screen owns its top bar. We forward the shell's bottom
+    // padding into the content so the last list row isn't hidden behind the nav bar.
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -85,10 +88,10 @@ fun ProductListScreen(
             )
         },
         containerColor = CatalogBackground
-    ) { padding ->
+    ) { topBarPadding ->
         ProductListContent(
             state = state,
-            padding = padding,
+            padding = mergeVerticalPadding(topBarPadding, contentPadding),
             onIntent = viewModel::onIntent
         )
     }
@@ -257,6 +260,16 @@ internal fun formatPrice(cents: Long, currency: String): String {
     return "$whole.$fraction $currency"
 }
 
+/**
+ * Combine the padding produced by this screen's inner Scaffold (top bar) with the outer shell's
+ * padding (bottom nav bar). Horizontal padding stays untouched.
+ */
+internal fun mergeVerticalPadding(inner: PaddingValues, outer: PaddingValues): PaddingValues =
+    PaddingValues(
+        top = inner.calculateTopPadding(),
+        bottom = inner.calculateBottomPadding() + outer.calculateBottomPadding()
+    )
+
 @Preview
 @Composable
 private fun ProductListLoadedPreview() {
@@ -271,7 +284,9 @@ private fun ProductListLoadedPreview() {
                         priceCents = 29900,
                         currency = "USD",
                         imageUrl = null,
-                        inStock = true
+                        inStock = true,
+                        rating = 4.7,
+                        category = "electronics"
                     ),
                     Product(
                         id = ProductId("p2"),
@@ -280,7 +295,9 @@ private fun ProductListLoadedPreview() {
                         priceCents = 12900,
                         currency = "USD",
                         imageUrl = null,
-                        inStock = true
+                        inStock = true,
+                        rating = 4.5,
+                        category = "electronics"
                     )
                 )
             ),

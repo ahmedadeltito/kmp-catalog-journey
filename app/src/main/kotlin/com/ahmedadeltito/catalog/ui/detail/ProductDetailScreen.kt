@@ -5,17 +5,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,19 +45,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ahmedadeltito.catalog.R
 import com.ahmedadeltito.catalog.domain.model.Product
+import com.ahmedadeltito.catalog.domain.model.StockState
 import com.ahmedadeltito.catalog.ui.common.ProductImage
 import com.ahmedadeltito.catalog.ui.list.formatPrice
+import com.ahmedadeltito.catalog.ui.list.mergeVerticalPadding
 import com.ahmedadeltito.catalog.ui.theme.CatalogAccent
 import com.ahmedadeltito.catalog.ui.theme.CatalogBackground
 import com.ahmedadeltito.catalog.ui.theme.CatalogError
 import com.ahmedadeltito.catalog.ui.theme.CatalogHighlight
+import com.ahmedadeltito.catalog.ui.theme.CatalogSurfaceVariant
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextPrimary
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextSecondary
+import com.ahmedadeltito.catalog.ui.theme.CatalogWarning
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductDetailScreen(
     onBack: () -> Unit,
+    contentPadding: PaddingValues,
     viewModel: ProductDetailViewModel
 ) {
     val state by viewModel.state.collectAsState()
@@ -81,7 +94,8 @@ fun ProductDetailScreen(
             )
         },
         containerColor = CatalogBackground
-    ) { padding ->
+    ) { topBarPadding ->
+        val padding = mergeVerticalPadding(topBarPadding, contentPadding)
         when (val s = state) {
             ProductDetailUiState.Loading -> CenteredSpinner(padding)
             is ProductDetailUiState.Loaded -> DetailBody(product = s.product, padding = padding)
@@ -173,11 +187,98 @@ private fun DetailBody(product: Product, padding: PaddingValues) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold
         )
+        if (product.rating > 0.0) {
+            Spacer(Modifier.height(8.dp))
+            RatingRow(rating = product.rating)
+        }
+        Spacer(Modifier.height(20.dp))
+        // State pattern in action — screen doesn't know or care about `inStock`/`stockCount`.
+        // The StockState variant chooses its own icon, label, and enablement.
+        StockCta(
+            stockState = StockState.from(product),
+            onAddToCart = { /* wired up in Week 5 with the Cart feature */ },
+            onNotifyMe = { /* wired up in Week 5 */ }
+        )
         Spacer(Modifier.height(20.dp))
         Text(
             text = product.description,
             color = CatalogTextPrimary,
             style = MaterialTheme.typography.bodyLarge
         )
+    }
+}
+
+@Composable
+private fun RatingRow(rating: Double) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.Filled.Star,
+            contentDescription = null,
+            tint = CatalogWarning,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "%.1f / 5".format(rating),
+            color = CatalogTextSecondary,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+/**
+ * State-pattern dispatcher. The [StockState] variant fully determines what CTA renders — the
+ * screen contains no `if (product.inStock)` predicates. Adding a new stock state (e.g.
+ * `Preorder`, `Discontinued`, `Waitlist`) is a new branch here plus a new subtype of
+ * [StockState] — the compiler will fail this `when` until you handle it.
+ */
+@Composable
+private fun StockCta(
+    stockState: StockState,
+    onAddToCart: () -> Unit,
+    onNotifyMe: () -> Unit
+) {
+    when (stockState) {
+        StockState.InStock -> PrimaryCta(
+            label = "Add to Cart",
+            icon = Icons.Filled.ShoppingCart,
+            tint = CatalogHighlight,
+            onClick = onAddToCart
+        )
+
+        is StockState.LowStock -> PrimaryCta(
+            label = "Add to Cart — Only ${stockState.remaining} left",
+            icon = Icons.Filled.WarningAmber,
+            tint = CatalogWarning,
+            onClick = onAddToCart
+        )
+
+        StockState.OutOfStock -> PrimaryCta(
+            label = "Notify Me When Back",
+            icon = Icons.Filled.NotificationsActive,
+            tint = CatalogSurfaceVariant,
+            onClick = onNotifyMe
+        )
+    }
+}
+
+@Composable
+private fun PrimaryCta(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = tint,
+            contentColor = CatalogBackground
+        )
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, fontWeight = FontWeight.SemiBold)
     }
 }

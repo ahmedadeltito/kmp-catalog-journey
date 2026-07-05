@@ -2,6 +2,7 @@ package com.ahmedadeltito.catalog.domain.port
 
 import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
+import com.ahmedadeltito.catalog.domain.search.SearchQuery
 
 /**
  * The domain's contract for reading products. This is a **port** in the hexagonal sense: it names
@@ -24,4 +25,17 @@ interface ProductRepositoryPort {
 
     /** Fetch one product by id. Throws `DomainError.NotFound` when it does not exist. */
     suspend fun getProduct(id: ProductId): Product
+
+    /**
+     * Search products by a strong-typed [SearchQuery].
+     *
+     * Week 2 implementation fetches everything and filters client-side — restdb supports
+     * server-side filtering, but pushing that concern in comes in Week 4 where we introduce the
+     * offline cache and want the query to hit the cache first anyway. The port stays the same
+     * either way; only the adapter changes.
+     *
+     * Returns an empty list for [SearchQuery.Empty] — the ViewModel is expected to short-circuit
+     * this case, but the port stays honest if it does get called.
+     */
+    suspend fun searchProducts(query: SearchQuery): List<Product>
 }
