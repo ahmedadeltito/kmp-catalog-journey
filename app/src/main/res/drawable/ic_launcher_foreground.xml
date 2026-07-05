@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Simple "C" mark on transparent foreground for the adaptive icon. -->
+    <path
+        android:fillColor="#7F52FF"
+        android:pathData="M54,32 A22,22 0 1 0 54,76 A22,22 0 0 0 74,58 L64,58 A12,12 0 1 1 54,42 A12,12 0 0 1 64,50 L74,50 A22,22 0 0 0 54,32 Z" />
+</vector>
