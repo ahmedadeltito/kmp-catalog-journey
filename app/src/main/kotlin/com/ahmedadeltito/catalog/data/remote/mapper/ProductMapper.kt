@@ -26,7 +26,10 @@ object ProductMapper {
                 priceCents = priceCents ?: 0L,
                 currency = currency ?: "USD",
                 imageUrl = imageUrl?.takeIf { it.isNotBlank() },
-                inStock = inStock ?: true
+                inStock = inStock ?: true,
+                rating = (rating ?: 0.0).coerceIn(0.0, 5.0),
+                category = category?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "uncategorised",
+                stockCount = stockCount?.takeIf { it >= 0 }
             )
         } catch (e: IllegalArgumentException) {
             // Blank id triggers ProductId.init require(). Treat as a bad row and drop it from the list.

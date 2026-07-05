@@ -3,14 +3,19 @@ package com.ahmedadeltito.catalog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.ahmedadeltito.catalog.data.ProductRepository
+import com.ahmedadeltito.catalog.data.decorator.LoggingProductRepository
+import com.ahmedadeltito.catalog.data.decorator.RetryPolicy
+import com.ahmedadeltito.catalog.data.decorator.RetryingProductRepository
 import com.ahmedadeltito.catalog.data.remote.RestdbAuthInterceptor
 import com.ahmedadeltito.catalog.data.remote.RestdbProductApiService
 import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
 import com.ahmedadeltito.catalog.domain.usecase.GetProductUseCase
 import com.ahmedadeltito.catalog.domain.usecase.ListProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.SearchProductsUseCase
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
 import com.ahmedadeltito.catalog.ui.list.ProductListViewModel
+import com.ahmedadeltito.catalog.ui.search.SearchViewModel
 import com.squareup.moshi.Moshi
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -67,8 +72,20 @@ class AppContainer(
 
     // ---- Domain graph -----------------------------------------------------------------------
 
+    /**
+     * Decorator stack in composition-root order:
+     *
+     *     Retrying(Logging(Real))
+     *
+     * Every use case that asks for a [ProductRepositoryPort] gets the outermost decorator —
+     * they have no idea (and shouldn't care) that retries or logging exist. Adding a Room
+     * cache in Week 4 will slot in as another decorator here, no other file touched.
+     */
     private val productRepository: ProductRepositoryPort by lazy {
-        ProductRepository(productApi)
+        RetryingProductRepository(
+            delegate = LoggingProductRepository(delegate = ProductRepository(productApi)),
+            policy = RetryPolicy()
+        )
     }
 
     private val listProductsUseCase: ListProductsUseCase by lazy {
@@ -79,6 +96,10 @@ class AppContainer(
         GetProductUseCase(productRepository)
     }
 
+    private val searchProductsUseCase: SearchProductsUseCase by lazy {
+        SearchProductsUseCase(productRepository)
+    }
+
     // ---- ViewModel factories ----------------------------------------------------------------
 
     fun productListVmFactory(): ViewModelProvider.Factory = viewModelFactory {
@@ -87,6 +108,10 @@ class AppContainer(
 
     fun productDetailVmFactory(id: ProductId): ViewModelProvider.Factory = viewModelFactory {
         ProductDetailViewModel(productId = id, getProduct = getProductUseCase)
+    }
+
+    fun searchVmFactory(): ViewModelProvider.Factory = viewModelFactory {
+        SearchViewModel(searchProducts = searchProductsUseCase)
     }
 }
 

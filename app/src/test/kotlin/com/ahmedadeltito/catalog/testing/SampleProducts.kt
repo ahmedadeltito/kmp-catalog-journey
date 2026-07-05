@@ -17,7 +17,10 @@ object SampleProducts {
         priceCents = 29900,
         currency = "USD",
         imageUrl = "https://example.com/img/headphones.jpg",
-        inStock = true
+        inStock = true,
+        rating = 4.7,
+        category = "electronics",
+        stockCount = 12
     )
 
     val Keyboard = Product(
@@ -27,7 +30,10 @@ object SampleProducts {
         priceCents = 12900,
         currency = "USD",
         imageUrl = "https://example.com/img/keyboard.jpg",
-        inStock = true
+        inStock = true,
+        rating = 4.5,
+        category = "electronics",
+        stockCount = 3          // triggers LowStock
     )
 
     val Mouse = Product(
@@ -37,8 +43,37 @@ object SampleProducts {
         priceCents = 4500,
         currency = "USD",
         imageUrl = null,
-        inStock = false
+        inStock = false,
+        rating = 4.1,
+        category = "electronics",
+        stockCount = 0          // triggers OutOfStock
     )
 
-    val All: List<Product> = listOf(Headphones, Keyboard, Mouse)
+    val CoffeeMug = Product(
+        id = ProductId("prod-mug-01"),
+        name = "Ceramic Coffee Mug",
+        description = "Handmade, 12 oz, dishwasher safe.",
+        priceCents = 1500,
+        currency = "USD",
+        imageUrl = null,
+        inStock = true,
+        rating = 4.9,
+        category = "kitchen",
+        stockCount = 40
+    )
+
+    val YogaMat = Product(
+        id = ProductId("prod-yoga-01"),
+        name = "Premium Yoga Mat",
+        description = "6mm thick, non-slip.",
+        priceCents = 3999,
+        currency = "USD",
+        imageUrl = null,
+        inStock = true,
+        rating = 4.3,
+        category = "fitness",
+        stockCount = 20
+    )
+
+    val All: List<Product> = listOf(Headphones, Keyboard, Mouse, CoffeeMug, YogaMat)
 }

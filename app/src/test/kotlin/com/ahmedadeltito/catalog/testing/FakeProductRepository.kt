@@ -4,6 +4,7 @@ import com.ahmedadeltito.catalog.domain.error.DomainError
 import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
+import com.ahmedadeltito.catalog.domain.search.SearchQuery
 
 /**
  * Hand-rolled fake for `ProductRepositoryPort`. Preferred over MockK for repository tests
@@ -24,10 +25,16 @@ class FakeProductRepository : ProductRepositoryPort {
     /** Set to non-null to make the next `getProduct()` call throw. Cleared automatically. */
     var failNextGetWith: DomainError? = null
 
+    /** Set to non-null to make the next `searchProducts()` call throw. Cleared automatically. */
+    var failNextSearchWith: DomainError? = null
+
     var listCallCount: Int = 0
         private set
 
     var getCallCount: Int = 0
+        private set
+
+    var searchCallCount: Int = 0
         private set
 
     fun withProducts(products: List<Product>): FakeProductRepository = apply {
@@ -45,5 +52,22 @@ class FakeProductRepository : ProductRepositoryPort {
         getCallCount++
         failNextGetWith?.let { failNextGetWith = null; throw it }
         return storage[id] ?: throw DomainError.NotFound
+    }
+
+    override suspend fun searchProducts(query: SearchQuery): List<Product> {
+        searchCallCount++
+        failNextSearchWith?.let { failNextSearchWith = null; throw it }
+        val all = storage.values.toList()
+        return when (query) {
+            SearchQuery.Empty -> emptyList()
+            is SearchQuery.FreeText -> {
+                val needle = query.text.lowercase()
+                all.filter {
+                    it.name.lowercase().contains(needle) ||
+                        it.description.lowercase().contains(needle)
+                }
+            }
+            is SearchQuery.Category -> all.filter { it.category == query.category }
+        }
     }
 }

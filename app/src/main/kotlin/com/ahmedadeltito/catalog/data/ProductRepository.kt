@@ -7,6 +7,7 @@ import com.ahmedadeltito.catalog.data.remote.toDomainError
 import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
+import com.ahmedadeltito.catalog.domain.search.SearchQuery
 
 /**
  * Week 1 adapter: talks straight to restdb. Later weeks will swap this out (or wrap it in a
@@ -37,5 +38,21 @@ class ProductRepository(
         // Restdb answers a missing id with 404 → mapper turns it into DomainError.NotFound.
         // If the row exists but is malformed, ProductMapper.toDomain throws DomainError.Parsing.
         throw t.toDomainError()
+    }
+
+    override suspend fun searchProducts(query: SearchQuery): List<Product> {
+        if (query is SearchQuery.Empty) return emptyList()
+
+        val all = listProducts()   // Week 4 will swap this for a cache-first read.
+        return when (query) {
+            SearchQuery.Empty -> emptyList()
+            is SearchQuery.FreeText -> all.filter { it.matchesFreeText(query.text) }
+            is SearchQuery.Category -> all.filter { it.category == query.category }
+        }
+    }
+
+    private fun Product.matchesFreeText(text: String): Boolean {
+        val needle = text.lowercase()
+        return name.lowercase().contains(needle) || description.lowercase().contains(needle)
     }
 }

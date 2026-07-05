@@ -10,7 +10,7 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
-> **You are on `week-01-feature-design`.** A single-module Android app with Product List + Product Detail, wired to restdb.io, and 28 unit tests. Read [`docs/branches/week-01-feature-design.md`](docs/branches/week-01-feature-design.md) for the full walkthrough of what this branch teaches and how it maps to the Week 1 slide deck.
+> **You are on `week-02-design-patterns`.** Week 1 + a Search feature (Strategy + Factory), State-driven CTA on Detail, and a two-decorator repository stack (Logging + Retrying). Two-tab bottom nav, 80 unit tests. Read [`docs/branches/week-02-design-patterns.md`](docs/branches/week-02-design-patterns.md) for the full walkthrough.
 
 ---
 
@@ -133,10 +133,14 @@ kmp-catalog-journey/
 │   ├── BRANCH_GUIDE.md                ← detailed branch walkthrough
 │   ├── RESTDB_SETUP.md                ← backend setup
 │   └── branches/
-│       └── week-01-feature-design.md  ← this branch, explained
+│       ├── week-01-feature-design.md
+│       └── week-02-design-patterns.md ← this branch, explained
 └── app/                               ← single-module Android app
     └── src/main/kotlin/com/ahmedadeltito/catalog/
-        ├── domain/  data/  ui/  AppContainer.kt  CatalogApp.kt  MainActivity.kt
+        ├── domain/  {model, error, port, search, usecase}
+        ├── data/    {ProductRepository, decorator/, remote/}
+        ├── ui/      {common, list, detail, search, nav, theme}
+        └── AppContainer.kt  CatalogApp.kt  MainActivity.kt
 ```
 
 Multi-module split arrives on `week-03a-modular-structure`.
