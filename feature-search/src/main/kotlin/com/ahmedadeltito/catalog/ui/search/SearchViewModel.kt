@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.ahmedadeltito.catalog.domain.error.DomainError
 import com.ahmedadeltito.catalog.domain.search.SearchQuery
 import com.ahmedadeltito.catalog.domain.search.SearchQueryFactory
-import com.ahmedadeltito.catalog.domain.search.SortStrategy
 import com.ahmedadeltito.catalog.domain.usecase.SearchProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ToggleFavoriteUseCase
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -21,29 +21,40 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * UDF ViewModel for the Search screen. Same shape as Week 1, plus:
- *  - Debounced query input (300 ms) via a `MutableSharedFlow<String>` piped through `.debounce()`
- *    — keeps us from firing a search on every keystroke.
- *  - Sort strategy as ViewModel state — changing it re-runs the same query.
+ * UDF ViewModel for the Search screen.
  *
- * Debounce interval is a constructor param so tests can dial it down to `0`.
+ * Debounced query input (300 ms) via a `MutableSharedFlow<String>` piped through `.debounce()`
+ * — keeps us from firing a search on every keystroke. Sort strategy as ViewModel state —
+ * changing it re-runs the same query so favorite state stays fresh.
  *
- * Week 3B: the secondary `@Inject`-annotated constructor is what Dagger uses in production —
- * it picks the app-shipped defaults for `queryFactory` and `debounceMillis`. The primary
- * constructor with default values stays for tests, which need to inject a mock use case
- * and a zero debounce. Dagger + Kotlin default-value parameters don't mix; two constructors is
- * the cleanest way to keep both worlds happy.
+ * ### Week 4 change
+ *
+ * Search results are `ProductListItem` (product + favorite state) rather than raw `Product`.
+ * The use case does the combine internally. Sort selection now re-runs the search rather
+ * than sorting in-place, because the sort strategy operates on `Product` and we want fresh
+ * favorite state anyway.
+ *
+ * ### Dagger + defaults note (kept from Week 3B)
+ *
+ * The secondary `@Inject`-annotated constructor is what Dagger uses in production — it picks
+ * the app-shipped defaults for `queryFactory` and `debounceMillis`. The primary constructor
+ * with default values stays for tests that need a mock use case and a zero debounce.
  */
 @OptIn(FlowPreview::class)
 class SearchViewModel(
     private val searchProducts: SearchProductsUseCase,
+    private val toggleFavorite: ToggleFavoriteUseCase,
     private val queryFactory: SearchQueryFactory = SearchQueryFactory,
     private val debounceMillis: Long = 300L
 ) : ViewModel() {
 
     @Inject
-    constructor(searchProducts: SearchProductsUseCase) : this(
+    constructor(
+        searchProducts: SearchProductsUseCase,
+        toggleFavorite: ToggleFavoriteUseCase
+    ) : this(
         searchProducts = searchProducts,
+        toggleFavorite = toggleFavorite,
         queryFactory = SearchQueryFactory,
         debounceMillis = 300L
     )
@@ -65,7 +76,6 @@ class SearchViewModel(
     private var lastRawInput: String = ""
 
     init {
-        // Debounced pipeline: raw input → parse → search.
         viewModelScope.launch {
             rawInput
                 .debounce(debounceMillis)
@@ -79,7 +89,6 @@ class SearchViewModel(
             is SearchUiIntent.QueryChanged -> {
                 lastRawInput = intent.rawInput
                 rawInput.tryEmit(intent.rawInput)
-                // Empty input flips the state back to Idle immediately — no need to wait for debounce.
                 if (intent.rawInput.isBlank()) {
                     _state.value = SearchUiState.Idle(activeSort = _state.value.activeSort)
                 }
@@ -90,18 +99,25 @@ class SearchViewModel(
                 _state.value = when (prev) {
                     is SearchUiState.Idle -> prev.copy(activeSort = intent.sort)
                     is SearchUiState.Loading -> prev.copy(activeSort = intent.sort)
-                    is SearchUiState.Loaded -> prev.copy(
-                        activeSort = intent.sort,
-                        products = intent.sort.apply(prev.products)
-                    )
+                    is SearchUiState.Loaded -> SearchUiState.Loading(activeSort = intent.sort)
                     is SearchUiState.NoMatches -> prev.copy(activeSort = intent.sort)
                     is SearchUiState.Error -> prev.copy(activeSort = intent.sort)
+                }
+                if (prev is SearchUiState.Loaded && lastRawInput.isNotBlank()) {
+                    runSearch(lastRawInput)
                 }
             }
             SearchUiIntent.Retry -> runSearch(lastRawInput)
             is SearchUiIntent.OpenProduct -> _navEvents.trySend(
                 SearchNavEvent.NavigateToDetail(intent.id)
             )
+            is SearchUiIntent.ToggleFavorite -> viewModelScope.launch {
+                toggleFavorite(intent.id)
+                // Re-run search so the returned ProductListItem picks up the new favorite state.
+                // A more sophisticated design would observe the favorites flow directly in the
+                // ViewModel and combine with the last result set — deferred to Week 5.
+                if (lastRawInput.isNotBlank()) runSearch(lastRawInput)
+            }
         }
     }
 
@@ -121,7 +137,7 @@ class SearchViewModel(
                     SearchUiState.NoMatches(queryEcho = rawText.trim(), activeSort = sort)
                 } else {
                     SearchUiState.Loaded(
-                        products = results,
+                        items = results,
                         queryEcho = rawText.trim(),
                         activeSort = sort
                     )

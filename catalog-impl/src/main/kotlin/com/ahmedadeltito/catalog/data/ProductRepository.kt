@@ -10,50 +10,72 @@ import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
 import com.ahmedadeltito.catalog.domain.search.SearchQuery
 import com.ahmedadeltito.catalog.network.api.ServiceFactory
 import com.ahmedadeltito.catalog.network.api.create
+import com.ahmedadeltito.catalog.storage.api.ProductCache
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
- * Week 1 adapter: talks straight to restdb. Later weeks will swap this out (or wrap it in a
- * decorator) without changing the port or anything above it.
+ * Cache-first product repository (Week 4).
  *
- * Week 3A change: the constructor takes a [ServiceFactory] rather than a Retrofit service
- * directly. That keeps :catalog-impl free of any Retrofit setup — it just says "give me an
- * instance of this interface". Which HTTP client actually lives underneath is :network-impl's
- * problem, and Week 6 (KMP) can substitute Ktor without touching anything here.
+ * ### Shape
  *
- * Responsibilities kept **inside** the repository:
- *  - Calling the remote API.
- *  - Mapping DTOs to domain models (via `ProductMapper`).
- *  - Mapping framework exceptions to `DomainError` (via `toDomainError`).
+ *   * `observeProducts()` / `observeProduct(id)` → straight-through to the cache. The UI
+ *     reads from Room, never from Retrofit.
+ *   * `refreshProducts()` / `refreshProduct(id)` → hit the network, upsert into the cache.
+ *     Observers pick up the change automatically thanks to Room's `Flow`-returning `@Query`.
+ *   * `searchProducts(query)` → cache-snapshot filter. No network round-trip. Fast, works
+ *     offline, matches the intuition that search should feel instant.
  *
- * Responsibilities kept **outside** the repository:
- *  - Business rules (belong in use cases).
- *  - UI concerns like formatting money (belong in ViewModels).
+ * ### What changed from Week 3B
+ *
+ * Before Week 4, this class was just a Retrofit wrapper — every read hit the network. That
+ * shape doesn't survive first contact with a spotty subway commute. The Week 4 refactor
+ * moves the cache to source-of-truth status and demotes the network to "the thing that
+ * refills the cache when we ask it to".
+ *
+ * ### What stayed the same
+ *
+ *   * Framework exceptions still get mapped to `DomainError` via `toDomainError`.
+ *   * The port stays framework-free. Downstream code (use cases, ViewModels) is oblivious
+ *     to the cache-first pivot.
+ *   * The decorator chain (Logging, Retrying) still wraps this class — see `CatalogModule`.
  */
 class ProductRepository @Inject constructor(
-    serviceFactory: ServiceFactory
+    serviceFactory: ServiceFactory,
+    private val cache: ProductCache
 ) : ProductRepositoryPort {
 
     private val api: RestdbProductApiService = serviceFactory.create()
 
-    override suspend fun listProducts(): List<Product> = try {
-        api.listProducts().mapNotNull { it.toDomainOrNull() }
-    } catch (t: Throwable) {
-        throw t.toDomainError()
+    // ---- Reactive reads --------------------------------------------------------------------
+    override fun observeProducts(): Flow<List<Product>> = cache.observeProducts()
+
+    override fun observeProduct(id: ProductId): Flow<Product?> = cache.observeProduct(id)
+
+    // ---- Refresh (side-effecty; observers pick up the resulting cache mutation) ------------
+    override suspend fun refreshProducts() {
+        val fresh = try {
+            api.listProducts().mapNotNull { it.toDomainOrNull() }
+        } catch (t: Throwable) {
+            throw t.toDomainError()
+        }
+        cache.replaceAll(fresh)
     }
 
-    override suspend fun getProduct(id: ProductId): Product = try {
-        api.getProduct(id.value).toDomain()
-    } catch (t: Throwable) {
-        // Restdb answers a missing id with 404 → mapper turns it into DomainError.NotFound.
-        // If the row exists but is malformed, ProductMapper.toDomain throws DomainError.Parsing.
-        throw t.toDomainError()
+    override suspend fun refreshProduct(id: ProductId) {
+        val fresh = try {
+            api.getProduct(id.value).toDomain()
+        } catch (t: Throwable) {
+            throw t.toDomainError()
+        }
+        cache.upsert(fresh)
     }
 
+    // ---- Cache-snapshot search -------------------------------------------------------------
     override suspend fun searchProducts(query: SearchQuery): List<Product> {
         if (query is SearchQuery.Empty) return emptyList()
-
-        val all = listProducts()   // Week 4 will swap this for a cache-first read.
+        val all = cache.observeProducts().first()   // snapshot at time of call
         return when (query) {
             SearchQuery.Empty -> emptyList()
             is SearchQuery.FreeText -> all.filter { it.matchesFreeText(query.text) }

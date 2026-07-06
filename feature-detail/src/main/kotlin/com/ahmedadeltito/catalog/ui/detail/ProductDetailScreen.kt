@@ -1,6 +1,5 @@
 package com.ahmedadeltito.catalog.ui.detail
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,20 +13,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,8 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ahmedadeltito.catalog.domain.model.Product
+import com.ahmedadeltito.catalog.domain.model.ProductListItem
 import com.ahmedadeltito.catalog.domain.model.StockState
 import com.ahmedadeltito.catalog.feature.detail.R
 import com.ahmedadeltito.catalog.ui.common.ProductImage
@@ -88,6 +89,16 @@ fun ProductDetailScreen(
                         )
                     }
                 },
+                actions = {
+                    // Heart only appears once we have a Loaded state — no point showing it
+                    // over the spinner or error screen.
+                    (state as? ProductDetailUiState.Loaded)?.item?.let { item ->
+                        FavoriteButton(
+                            isFavorite = item.isFavorite,
+                            onToggle = { viewModel.onIntent(ProductDetailUiIntent.ToggleFavorite) }
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = CatalogBackground
                 )
@@ -98,12 +109,39 @@ fun ProductDetailScreen(
         val padding = mergeVerticalPadding(topBarPadding, contentPadding)
         when (val s = state) {
             ProductDetailUiState.Loading -> CenteredSpinner(padding)
-            is ProductDetailUiState.Loaded -> DetailBody(product = s.product, padding = padding)
+            is ProductDetailUiState.Loaded -> Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                if (s.isRefreshing) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = CatalogAccent
+                    )
+                }
+                DetailBody(item = s.item, padding = PaddingValues(0.dp))
+            }
             is ProductDetailUiState.Error -> ErrorState(
                 message = s.message,
                 canRetry = s.canRetry,
                 padding = padding,
                 onRetry = { viewModel.onIntent(ProductDetailUiIntent.Retry) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit) {
+    IconButton(onClick = onToggle) {
+        if (isFavorite) {
+            Icon(
+                imageVector = Icons.Filled.Favorite,
+                contentDescription = "Remove from favorites",
+                tint = CatalogError
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Outlined.FavoriteBorder,
+                contentDescription = "Add to favorites",
+                tint = CatalogTextPrimary
             )
         }
     }
@@ -157,7 +195,8 @@ private fun ErrorState(
 }
 
 @Composable
-private fun DetailBody(product: Product, padding: PaddingValues) {
+private fun DetailBody(item: ProductListItem, padding: PaddingValues) {
+    val product = item.product
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -192,12 +231,10 @@ private fun DetailBody(product: Product, padding: PaddingValues) {
             RatingRow(rating = product.rating)
         }
         Spacer(Modifier.height(20.dp))
-        // State pattern in action — screen doesn't know or care about `inStock`/`stockCount`.
-        // The StockState variant chooses its own icon, label, and enablement.
         StockCta(
             stockState = StockState.from(product),
-            onAddToCart = { /* wired up in Week 5 with the Cart feature */ },
-            onNotifyMe = { /* wired up in Week 5 */ }
+            onAddToCart = { /* Week 5 */ },
+            onNotifyMe = { /* Week 5 */ }
         )
         Spacer(Modifier.height(20.dp))
         Text(
@@ -226,12 +263,6 @@ private fun RatingRow(rating: Double) {
     }
 }
 
-/**
- * State-pattern dispatcher. The [StockState] variant fully determines what CTA renders — the
- * screen contains no `if (product.inStock)` predicates. Adding a new stock state (e.g.
- * `Preorder`, `Discontinued`, `Waitlist`) is a new branch here plus a new subtype of
- * [StockState] — the compiler will fail this `when` until you handle it.
- */
 @Composable
 private fun StockCta(
     stockState: StockState,

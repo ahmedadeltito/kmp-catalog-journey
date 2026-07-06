@@ -42,15 +42,21 @@ dependencies {
     implementation(project(":catalog-impl"))
     implementation(project(":network-api"))
     implementation(project(":network-impl"))
+    implementation(project(":storage-api"))
+    implementation(project(":storage-impl"))
     implementation(project(":toggles-impl"))
 
     // Features — for their VM types + DI modules.
     implementation(project(":feature-list"))
     implementation(project(":feature-detail"))
     implementation(project(":feature-search"))
+    implementation(project(":feature-favorites"))
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
+
+    // WorkManager (Week 4) — SyncFavoriteWorker + WorkerFactory + Configuration live here.
+    api(libs.androidx.work.runtime)
 
     // Dagger — the @Component lives here.
     implementation(libs.dagger.core)

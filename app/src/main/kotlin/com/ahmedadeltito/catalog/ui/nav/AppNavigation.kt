@@ -24,6 +24,8 @@ import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.kernel.AppComponent
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailScreen
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
+import com.ahmedadeltito.catalog.ui.favorites.FavoritesScreen
+import com.ahmedadeltito.catalog.ui.favorites.FavoritesViewModel
 import com.ahmedadeltito.catalog.ui.list.ProductListScreen
 import com.ahmedadeltito.catalog.ui.list.ProductListViewModel
 import com.ahmedadeltito.catalog.ui.search.SearchScreen
@@ -78,6 +80,15 @@ fun AppNavigation(component: AppComponent) {
             composable(Destinations.SEARCH) {
                 val vm: SearchViewModel = viewModel(factory = vmFactory)
                 SearchScreen(
+                    onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
+                    contentPadding = paddingValues,
+                    viewModel = vm
+                )
+            }
+
+            composable(Destinations.FAVORITES) {
+                val vm: FavoritesViewModel = viewModel(factory = vmFactory)
+                FavoritesScreen(
                     onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
                     contentPadding = paddingValues,
                     viewModel = vm

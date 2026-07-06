@@ -7,36 +7,47 @@ import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
 import com.ahmedadeltito.catalog.domain.search.SearchQuery
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 /**
- * Retry decorator specs. We use `runTest` + `currentTime` so `delay(...)` calls advance virtual
- * time — this whole file runs in milliseconds even though real backoffs would be seconds.
+ * Retry decorator specs. We use `runTest` + `currentTime` so `delay(...)` calls advance
+ * virtual time — this whole file runs in milliseconds even though real backoffs would be
+ * seconds.
+ *
+ * ### Week 4 note
+ *
+ * The retry-worthy surface is `refreshProducts` / `refreshProduct` / `searchProducts`. Flow
+ * observers pass through unchanged (Room doesn't fail transiently). Tests exercise the
+ * side-effecty methods.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RetryingProductRepositoryTest {
 
-    /** Delegate that fails N times with the given error, then succeeds with the given value. */
+    /** Delegate that fails N times with the given error, then succeeds. */
     private class ScriptedDelegate(
         private var failuresRemaining: Int,
-        private val error: DomainError,
-        private val successResult: List<Product> = emptyList()
+        private val error: DomainError
     ) : ProductRepositoryPort {
         var callCount: Int = 0
             private set
 
-        override suspend fun listProducts(): List<Product> {
+        override fun observeProducts(): Flow<List<Product>> = emptyFlow()
+        override fun observeProduct(id: ProductId): Flow<Product?> = flowOf(null)
+
+        override suspend fun refreshProducts() {
             callCount++
             if (failuresRemaining > 0) {
                 failuresRemaining--
                 throw error
             }
-            return successResult
         }
 
-        override suspend fun getProduct(id: ProductId): Product = error("unused")
+        override suspend fun refreshProduct(id: ProductId) = error("unused in this test")
         override suspend fun searchProducts(query: SearchQuery): List<Product> = error("unused")
     }
 
@@ -52,9 +63,8 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 0, error = DomainError.Network)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        val result = repo.listProducts()
+        repo.refreshProducts()
 
-        assertThat(result).isEmpty()
         assertThat(delegate.callCount).isEqualTo(1)
         assertThat(currentTime).isEqualTo(0)
     }
@@ -64,10 +74,9 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 1, error = DomainError.Network)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        repo.listProducts()
+        repo.refreshProducts()
 
         assertThat(delegate.callCount).isEqualTo(2)
-        // Attempt 1: t=0 (immediate). Attempt 2 waits baseDelay = 100 ms before firing.
         assertThat(currentTime).isEqualTo(100)
     }
 
@@ -76,10 +85,9 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 2, error = DomainError.Network)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        repo.listProducts()
+        repo.refreshProducts()
 
         assertThat(delegate.callCount).isEqualTo(3)
-        // Attempt 1 at t=0. Attempt 2 waits 100 ms. Attempt 3 waits 200 ms more. Total 300.
         assertThat(currentTime).isEqualTo(300)
     }
 
@@ -88,7 +96,7 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 5, error = DomainError.Server)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        val error = runCatching { repo.listProducts() }.exceptionOrNull()
+        val error = runCatching { repo.refreshProducts() }.exceptionOrNull()
 
         assertThat(delegate.callCount).isEqualTo(fastPolicy.maxAttempts)
         assertThat(error).isInstanceOf(DomainError.Server::class.java)
@@ -99,7 +107,7 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 5, error = DomainError.NotFound)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        val error = runCatching { repo.listProducts() }.exceptionOrNull()
+        val error = runCatching { repo.refreshProducts() }.exceptionOrNull()
 
         assertThat(delegate.callCount).isEqualTo(1)
         assertThat(error).isInstanceOf(DomainError.NotFound::class.java)
@@ -111,7 +119,7 @@ class RetryingProductRepositoryTest {
         val delegate = ScriptedDelegate(failuresRemaining = 5, error = DomainError.Parsing)
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        val error = runCatching { repo.listProducts() }.exceptionOrNull()
+        val error = runCatching { repo.refreshProducts() }.exceptionOrNull()
 
         assertThat(delegate.callCount).isEqualTo(1)
         assertThat(error).isInstanceOf(DomainError.Parsing::class.java)
@@ -125,7 +133,7 @@ class RetryingProductRepositoryTest {
         )
         val repo = RetryingProductRepository(delegate, fastPolicy)
 
-        val error = runCatching { repo.listProducts() }.exceptionOrNull()
+        val error = runCatching { repo.refreshProducts() }.exceptionOrNull()
 
         assertThat(delegate.callCount).isEqualTo(1)
         assertThat(error).isInstanceOf(DomainError.Unknown::class.java)

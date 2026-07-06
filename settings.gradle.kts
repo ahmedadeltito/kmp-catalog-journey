@@ -42,12 +42,16 @@ include(":di-core")
 include(":feature-list")
 include(":feature-detail")
 include(":feature-search")
+include(":feature-favorites")
 
 include(":catalog-api")
 include(":catalog-impl")
 
 include(":network-api")
 include(":network-impl")
+
+include(":storage-api")
+include(":storage-impl")
 
 include(":toggles-api")
 include(":toggles-impl")

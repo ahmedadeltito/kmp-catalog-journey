@@ -4,22 +4,22 @@ import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
 import com.ahmedadeltito.catalog.domain.search.SearchQuery
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Decorator pattern — same interface as the underlying [ProductRepositoryPort], adds behaviour
  * around each call.
  *
- * This one logs the method name, arguments and elapsed time. It doesn't touch the business
- * rules; the underlying repository still owns the actual work. Because the port is what the
- * domain sees, the use cases have no idea whether a real, cached, retrying or logging
- * repository is behind the interface — that's the whole point.
+ * ### Week 4 note on Flow-typed methods
  *
- * Composition order matters:
+ * `observeProducts()` and `observeProduct(id)` are pass-through — we don't wrap them.
+ * Reasons:
+ *   * They're called every time the UI subscribes, which is a lot. Logging every subscription
+ *     would drown out the interesting signals.
+ *   * The interesting network-facing work happens in `refreshProducts()` / `refreshProduct(id)`
+ *     / `searchProducts()`, which are still `suspend` and are what we time.
  *
- *     Retrying(Logging(Real))     ← logs every attempt individually (usually what you want)
- *     Logging(Retrying(Real))     ← logs one aggregate line per successful chain
- *
- * :kernel wires it as `Retrying(Logging(Real))`.
+ * The `Retrying(Logging(Real))` composition order still holds — see `CatalogModule`.
  *
  * Note about Android decoupling: this class does **not** know `android.util.Log` exists. It
  * writes to a [LogSink], and :kernel injects the Android-backed implementation. Keeping
@@ -31,11 +31,17 @@ class LoggingProductRepository(
     private val log: LogSink = LogSink.System
 ) : ProductRepositoryPort {
 
-    override suspend fun listProducts(): List<Product> =
-        timed("listProducts()") { delegate.listProducts() }
+    // ---- Pass-through reactive reads (no logging on every subscription) --------------------
+    override fun observeProducts(): Flow<List<Product>> = delegate.observeProducts()
 
-    override suspend fun getProduct(id: ProductId): Product =
-        timed("getProduct(id=${id.value})") { delegate.getProduct(id) }
+    override fun observeProduct(id: ProductId): Flow<Product?> = delegate.observeProduct(id)
+
+    // ---- Logged side-effecty operations ----------------------------------------------------
+    override suspend fun refreshProducts() =
+        timed("refreshProducts()") { delegate.refreshProducts() }
+
+    override suspend fun refreshProduct(id: ProductId) =
+        timed("refreshProduct(id=${id.value})") { delegate.refreshProduct(id) }
 
     override suspend fun searchProducts(query: SearchQuery): List<Product> =
         timed("searchProducts(query=$query)") { delegate.searchProducts(query) }

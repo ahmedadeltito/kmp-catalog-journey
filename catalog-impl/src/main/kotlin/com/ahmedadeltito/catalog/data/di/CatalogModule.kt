@@ -1,13 +1,21 @@
 package com.ahmedadeltito.catalog.data.di
 
+import com.ahmedadeltito.catalog.data.FavoriteRepository
+import com.ahmedadeltito.catalog.data.FavoriteSyncGatewayImpl
 import com.ahmedadeltito.catalog.data.ProductRepository
 import com.ahmedadeltito.catalog.data.decorator.LoggingProductRepository
 import com.ahmedadeltito.catalog.data.decorator.RetryPolicy
 import com.ahmedadeltito.catalog.data.decorator.RetryingProductRepository
+import com.ahmedadeltito.catalog.domain.port.FavoriteRepositoryPort
+import com.ahmedadeltito.catalog.domain.port.FavoriteSyncGateway
 import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
-import com.ahmedadeltito.catalog.domain.usecase.GetProductUseCase
-import com.ahmedadeltito.catalog.domain.usecase.ListProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ObserveFavoriteProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ObserveProductDetailUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ObserveProductListUseCase
+import com.ahmedadeltito.catalog.domain.usecase.RefreshProductUseCase
+import com.ahmedadeltito.catalog.domain.usecase.RefreshProductsUseCase
 import com.ahmedadeltito.catalog.domain.usecase.SearchProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ToggleFavoriteUseCase
 import com.ahmedadeltito.catalog.toggles.api.CatalogToggles
 import com.ahmedadeltito.catalog.toggles.api.Toggles
 import com.ahmedadeltito.catalog.toggles.api.isEnabled
@@ -17,32 +25,41 @@ import javax.inject.Qualifier
 import javax.inject.Singleton
 
 /**
- * How the decorator chain gets composed under Dagger. Two things to notice:
+ * Dagger wiring for the catalog data layer.
  *
- *  1. `@Qualifier`-annotated `@Provides` methods build each layer of the chain individually.
- *     `@Real` is the raw restdb-backed repository; `@Logged` is that wrapped in logging. The
- *     unqualified `ProductRepositoryPort` binding is whichever decoration the toggle asks for.
+ * ### Two composition chains under this module
  *
- *  2. The Retry toggle is applied at graph construction time. Flipping
- *     `CatalogToggles.NetworkRetryEnabled` in `local.properties` and reinstalling produces a
- *     visibly different logcat trace on network failures — no `if` in production code paths,
- *     the wiring itself changes shape.
+ * 1. **ProductRepositoryPort** — the decorator stack (`Retrying(Logging(Real))`) that fans
+ *    out to the reactive cache. `@Qualifier`-annotated `@Provides` methods build each layer
+ *    individually. The unqualified `ProductRepositoryPort` binding is whichever decoration
+ *    the toggle currently asks for.
  *
- * Constant reminders in code review:
- *   * `@Singleton` on every `@Provides` here. There's exactly one repository chain per app.
- *   * The order — Retrying(Logging(Real)) — matters. Retry sits outermost so each attempt gets
- *     its own log line; flipping the order would collapse all retries into one aggregate.
+ *    Flipping `CatalogToggles.NetworkRetryEnabled` in `local.properties` and reinstalling
+ *    produces a visibly different logcat trace on network failures — no `if` in production
+ *    code paths, the wiring itself changes shape.
+ *
+ * 2. **FavoriteRepositoryPort + FavoriteSyncGateway** — the new Week 4 favorites path.
+ *    Repository writes to the cache and schedules a background sync; the gateway is what
+ *    the worker calls to actually POST/DELETE against restdb. Keeping them separate lets
+ *    the worker own the retry/rollback dance without leaking into the repository.
+ *
+ * Every binding here is `@Singleton`. There's exactly one repository chain per app; there's
+ * exactly one favorite repository per app.
  */
 @Module
 object CatalogModule {
 
-    /** The raw adapter — talks straight to restdb, no decoration. */
+    // -----------------------------------------------------------------------------------------
+    // Product repository decorator chain
+    // -----------------------------------------------------------------------------------------
+
+    /** The raw adapter — cache-first, talks to restdb on refresh. */
     @Provides
     @Singleton
     @Real
     fun provideRealRepository(repository: ProductRepository): ProductRepositoryPort = repository
 
-    /** [Real] wrapped in logging. Every call gets a `ProductRepo` logcat entry. */
+    /** [Real] wrapped in logging. Every `refresh*` / `searchProducts` call gets a logcat entry. */
     @Provides
     @Singleton
     @Logged
@@ -69,31 +86,73 @@ object CatalogModule {
         }
 
     // -----------------------------------------------------------------------------------------
+    // Favorites (Week 4)
+    // -----------------------------------------------------------------------------------------
+
+    @Provides
+    @Singleton
+    fun provideFavoriteRepository(repository: FavoriteRepository): FavoriteRepositoryPort =
+        repository
+
+    @Provides
+    @Singleton
+    fun provideFavoriteSyncGateway(gateway: FavoriteSyncGatewayImpl): FavoriteSyncGateway =
+        gateway
+
+    // -----------------------------------------------------------------------------------------
     // Use cases
     // -----------------------------------------------------------------------------------------
     // Use cases live in :catalog-api (pure Kotlin, no Dagger). Providing them here is what
     // keeps the domain module framework-free while still letting Dagger construct them and
-    // inject them into ViewModels. New use cases = one @Provides line. Cheap.
+    // inject them into ViewModels.
 
     @Provides
     @Singleton
-    fun provideListProductsUseCase(
-        repository: ProductRepositoryPort
-    ): ListProductsUseCase = ListProductsUseCase(repository)
+    fun provideObserveProductListUseCase(
+        products: ProductRepositoryPort,
+        favorites: FavoriteRepositoryPort
+    ): ObserveProductListUseCase = ObserveProductListUseCase(products, favorites)
 
     @Provides
     @Singleton
-    fun provideGetProductUseCase(
-        repository: ProductRepositoryPort
-    ): GetProductUseCase = GetProductUseCase(repository)
+    fun provideObserveProductDetailUseCase(
+        products: ProductRepositoryPort,
+        favorites: FavoriteRepositoryPort
+    ): ObserveProductDetailUseCase = ObserveProductDetailUseCase(products, favorites)
+
+    @Provides
+    @Singleton
+    fun provideObserveFavoriteProductsUseCase(
+        products: ProductRepositoryPort,
+        favorites: FavoriteRepositoryPort
+    ): ObserveFavoriteProductsUseCase = ObserveFavoriteProductsUseCase(products, favorites)
+
+    @Provides
+    @Singleton
+    fun provideRefreshProductsUseCase(
+        products: ProductRepositoryPort
+    ): RefreshProductsUseCase = RefreshProductsUseCase(products)
+
+    @Provides
+    @Singleton
+    fun provideRefreshProductUseCase(
+        products: ProductRepositoryPort
+    ): RefreshProductUseCase = RefreshProductUseCase(products)
 
     @Provides
     @Singleton
     fun provideSearchProductsUseCase(
-        repository: ProductRepositoryPort
-    ): SearchProductsUseCase = SearchProductsUseCase(repository)
+        products: ProductRepositoryPort,
+        favorites: FavoriteRepositoryPort
+    ): SearchProductsUseCase = SearchProductsUseCase(products, favorites)
 
-    /** Qualifier for the raw, undecorated repository. Never injected outside this module. */
+    @Provides
+    @Singleton
+    fun provideToggleFavoriteUseCase(
+        favorites: FavoriteRepositoryPort
+    ): ToggleFavoriteUseCase = ToggleFavoriteUseCase(favorites)
+
+    /** Qualifier for the raw, undecorated product repository. Never injected outside this module. */
     @Qualifier
     @Retention(AnnotationRetention.RUNTIME)
     annotation class Real

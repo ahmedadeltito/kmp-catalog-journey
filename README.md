@@ -10,7 +10,7 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
-> **You are on `week-03b-di-dagger`.** Same three screens, same 103 tests from Week 3A (plus 7 for the new DI plumbing = 113 total), but the hand-rolled `KernelContainer` is now a Dagger `@Component`. Every feature registers itself via multibindings (`@IntoMap @ViewModelKey`), the detail VM uses `@AssistedInject` for its runtime `productId`, and a new `:toggles-api`/`:toggles-impl` pair gates the network-retry decorator. **11 → 14 modules.** Read [`docs/branches/week-03b-di-dagger.md`](docs/branches/week-03b-di-dagger.md) for the full walkthrough.
+> **You are on `week-04-offline-first`.** The read path is now a reactive Room cache — every screen observes `Flow` and refreshes explicitly. A new `Favorites` tab demonstrates optimistic writes with rollback: the heart flips instantly, WorkManager syncs to restdb.io in the background and rolls back on terminal failure. Two new modules (`:storage-api`, `:storage-impl`) hide Room behind the same port pattern used for network, and `:feature-favorites` demonstrates how cheap adding a new screen becomes once the plumbing is in place. **14 → 17 modules, 107 tests all green.** Read [`docs/branches/week-04-offline-first.md`](docs/branches/week-04-offline-first.md) for the full walkthrough.
 
 ---
 
@@ -136,19 +136,24 @@ kmp-catalog-journey/
 │       ├── week-01-feature-design.md
 │       ├── week-02-design-patterns.md
 │       ├── week-03a-modular-structure.md
-│       └── week-03b-di-dagger.md            ← this branch, explained
+│       ├── week-03b-di-dagger.md
+│       └── week-04-offline-first.md         ← this branch, explained
 │
-├── app/                               ← thin Android application shell (Application, MainActivity, NavHost)
-├── kernel/                            ← the composition root (AppComponent, LoggingModule, AndroidLogSink)
+├── app/                               ← thin Android application shell + WorkManager Configuration.Provider
+├── kernel/                            ← composition root: AppComponent, LoggingModule, SyncModule, WorkManager workers + factory
 ├── di-core/                           ← shared DI vocabulary (AppViewModelFactory, @ViewModelKey)
-├── ui-common/                         ← theme + ProductImage + shared UI helpers
+├── ui-common/                         ← theme + shared composables (ProductImage, ProductRow)
 │
-├── feature-list/                      ← Product List screen + ViewModel + ListFeatureModule (Dagger)
-├── feature-detail/                    ← Product Detail + StockCta + @AssistedInject VM
-├── feature-search/                    ← Search screen + ViewModel + SearchFeatureModule (Dagger)
+├── feature-list/                      ← Product List: cache-backed VM + heart icons on rows
+├── feature-detail/                    ← Product Detail: cache-backed VM + heart in top app bar
+├── feature-search/                    ← Search: cache-snapshot search + favorite-aware results
+├── feature-favorites/                 ← Favorites: observes intersection of product cache + favorite set
 │
-├── catalog-api/                       ← pure Kotlin: domain models + ports + use cases (Dagger-free)
-├── catalog-impl/                      ← pure Kotlin: ProductRepository + decorators + CatalogModule
+├── catalog-api/                       ← pure Kotlin: domain models + ports (Flow-based) + use cases + SyncScheduler port
+├── catalog-impl/                      ← pure Kotlin: cache-first ProductRepository + FavoriteRepository + decorators + CatalogModule
+│
+├── storage-api/                       ← pure Kotlin: ProductCache + FavoriteCache ports (Flow reads, suspend writes)
+├── storage-impl/                      ← Android library: Room DB + DAOs + entity mappers + Room-backed cache impls + StorageModule
 │
 ├── network-api/                       ← pure Kotlin: ServiceFactory contract
 ├── network-impl/                      ← pure Kotlin: Retrofit + OkHttp + Moshi + NetworkModule
@@ -156,10 +161,10 @@ kmp-catalog-journey/
 ├── toggles-api/                       ← pure Kotlin: Toggle<T> + Toggles interface + CatalogToggles registry
 ├── toggles-impl/                      ← pure Kotlin: InMemoryToggles + TogglesModule
 │
-└── testing/                           ← pure Kotlin: SampleProducts + FakeProductRepository + MainDispatcherRule
+└── testing/                           ← pure Kotlin: SampleProducts + FakeProductRepository + FakeFavoriteRepository + MainDispatcherRule
 ```
 
-Dagger arrives on `week-03b-di-dagger` — same modules, but wiring becomes multibindings.
+Week 4 adds three modules (`:storage-api`, `:storage-impl`, `:feature-favorites`) and reshapes the read path from suspend-then-return to Flow-based cache reads + explicit refreshes.
 
 ---
 
