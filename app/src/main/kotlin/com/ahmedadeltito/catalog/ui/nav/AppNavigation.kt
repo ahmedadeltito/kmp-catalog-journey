@@ -7,6 +7,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
@@ -20,8 +21,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.ahmedadeltito.catalog.analytics.api.AnalyticsEvent
+import com.ahmedadeltito.catalog.analytics.api.AnalyticsSink
 import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.kernel.AppComponent
+import com.ahmedadeltito.catalog.ui.cart.CartScreen
+import com.ahmedadeltito.catalog.ui.cart.CartViewModel
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailScreen
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
 import com.ahmedadeltito.catalog.ui.favorites.FavoritesScreen
@@ -38,23 +43,40 @@ import com.ahmedadeltito.catalog.ui.theme.CatalogTextSecondary
 /**
  * Top-level NavHost.
  *
- * Compare with Week 3A: the container used to hand out one VM factory per screen
- * (`container.productListVmFactory()` etc.). Now there's a single [AppViewModelFactory][com.ahmedadeltito.catalog.di.core.AppViewModelFactory]
- * for every non-assisted VM — the plugin pattern in action. Adding a new feature composes
- * onto this graph without editing this file's `composable(...)` call at all.
+ * ### Week 5 additions
  *
- * The one exception is the detail VM: it needs a runtime `productId` argument, so it's
- * exposed via an assisted factory ([ProductDetailViewModel.Factory]) that this shell wraps
- * in a tiny per-instance [ViewModelProvider.Factory].
+ *   * `Cart` composable and bottom-nav tab (Destination.CART).
+ *   * Screen-viewed [AnalyticsEvent.ScreenViewed] events fired on every route change —
+ *     demonstrates how a cross-cutting plugin (analytics) is used from the app shell
+ *     without any of the feature modules having to know it exists.
+ *   * The [initialRoute] parameter — MainActivity computes it by asking the deep-link
+ *     dispatcher what the incoming intent's URI maps to. Default is the list screen.
+ *
+ * ### The composition-root pattern
+ *
+ * The shell reads plugin-produced components off [AppComponent] — `analyticsSink()`,
+ * `deepLinkDispatcher()` — and threads the primitives (event log calls, initial route)
+ * through the tree. Feature modules never touch [AppComponent] directly.
  */
 @Composable
-fun AppNavigation(component: AppComponent) {
+fun AppNavigation(
+    component: AppComponent,
+    initialRoute: String = Destinations.LIST
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
     val vmFactory = component.viewModelFactory()
     val detailFactory = component.productDetailViewModelFactory()
+    val analytics: AnalyticsSink = component.analyticsSink()
+
+    // Fire a ScreenViewed event on every navigation. This is the "cross-cutting plugin used
+    // from the shell" pattern — no feature module has to add an analytics call.
+    LaunchedEffect(currentRoute) {
+        val screen = currentRoute?.substringBefore('/') ?: return@LaunchedEffect
+        analytics.log(AnalyticsEvent.ScreenViewed(screen = screen))
+    }
 
     Scaffold(
         containerColor = CatalogBackground,
@@ -66,7 +88,7 @@ fun AppNavigation(component: AppComponent) {
     ) { paddingValues ->
         NavHost(
             navController = navController,
-            startDestination = Destinations.LIST
+            startDestination = initialRoute
         ) {
             composable(Destinations.LIST) {
                 val vm: ProductListViewModel = viewModel(factory = vmFactory)
@@ -90,6 +112,16 @@ fun AppNavigation(component: AppComponent) {
                 val vm: FavoritesViewModel = viewModel(factory = vmFactory)
                 FavoritesScreen(
                     onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
+                    contentPadding = paddingValues,
+                    viewModel = vm
+                )
+            }
+
+            composable(Destinations.CART) {
+                val vm: CartViewModel = viewModel(factory = vmFactory)
+                CartScreen(
+                    onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
+                    onCheckoutConfirmed = { /* mock: could show a snackbar or navigate away */ },
                     contentPadding = paddingValues,
                     viewModel = vm
                 )

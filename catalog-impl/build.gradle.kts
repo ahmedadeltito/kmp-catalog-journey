@@ -1,8 +1,13 @@
-// :catalog-impl — the ONE Product adapter. Depends on :catalog-api (implements the port) and
-// :network-api (talks to the world via ServiceFactory). Zero Android imports — the platform
-// leaks (Log, Context) live one layer up in :kernel.
+// :catalog-impl — the ONE Product adapter. Implements :catalog-api ports on top of
+// :network-api (HTTP) and :storage-api (cache).
 //
-// Rule to enforce with every review: nothing in :catalog-impl may `import android.*`.
+// Week 5 refactor: no Dagger. The `CatalogModule` moved to :catalog-plugin; this module
+// holds only the concrete adapter classes (ProductRepository, FavoriteRepository, the
+// decorator chain, DTOs, mappers). That's the "pure adapter" outcome the Hexagonal &
+// Plugin Architecture doc calls for.
+//
+// Rule to enforce with every review: nothing in :catalog-impl may `import android.*` and
+// nothing here may `import dagger.*` or `import javax.inject.*`.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ksp)
@@ -30,11 +35,6 @@ dependencies {
     ksp(libs.moshi.kotlin.codegen)           // generates ProductDtoJsonAdapter at build time
 
     implementation(libs.kotlinx.coroutines.core)
-
-    // Dagger — CatalogModule + @Inject on repositories/decorators.
-    implementation(libs.dagger.core)
-    implementation(libs.javax.inject)
-    ksp(libs.dagger.compiler)
 
     testImplementation(project(":testing"))
     testImplementation(libs.junit)

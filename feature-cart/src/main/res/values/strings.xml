@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cart_title">Cart</string>
+    <string name="cart_empty_title">Your cart is empty</string>
+    <string name="cart_empty_body">Browse the catalog and tap +Cart on any product to add it here.</string>
+    <string name="cart_product_unavailable">Product no longer available</string>
+    <string name="cart_remove_content_description">Remove from cart</string>
+    <string name="cart_total_label">Total</string>
+    <string name="cart_checkout_cta">Checkout</string>
+</resources>

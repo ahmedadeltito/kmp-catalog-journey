@@ -25,7 +25,12 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     api(project(":catalog-api"))                       // fixtures return Product / FakeProductRepository → transitive to consumers
+    api(project(":storage-api"))                       // InMemory{Product,Favorite}Cache implement the ports here
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.coroutines.test)                  // MainDispatcherRule uses UnconfinedTestDispatcher
     api(libs.junit)                                    // @Rule / TestRule
+    api(libs.turbine)                                  // Contract tests inline `Flow.test { }`
+    api(libs.truth)                                    // assertions inside the contract classes
+
+    testImplementation(libs.kotlinx.coroutines.test)
 }

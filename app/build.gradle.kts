@@ -38,8 +38,8 @@ android {
         applicationId = "com.ahmedadeltito.catalog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.5.0-week4"
+        versionCode = 6
+        versionName = "0.6.0-week5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -95,13 +95,20 @@ dependencies {
     implementation(project(":feature-detail"))
     implementation(project(":feature-search"))
     implementation(project(":feature-favorites"))
+    implementation(project(":feature-cart"))
     implementation(project(":ui-common"))
     implementation(project(":catalog-api"))       // ProductId in the nav args
+    implementation(project(":shared-api"))        // observe cart count for the nav badge
 
     // Toggles + network config: :app builds the runtime values for @BindsInstance.
     implementation(project(":toggles-api"))
     implementation(project(":toggles-impl"))
     implementation(project(":network-api"))
+
+    // Cross-cutting plugin APIs: :app wires MainActivity to the deep-link dispatcher and
+    // reads a debug analytics sink for the "recent events" overlay.
+    implementation(project(":analytics-api"))
+    implementation(project(":deep-links-api"))
 
     // ---- Android runtime -------------------------------------------------------------------
     implementation(libs.androidx.core.ktx)

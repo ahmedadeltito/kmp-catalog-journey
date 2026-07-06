@@ -9,11 +9,14 @@ import com.ahmedadeltito.catalog.storage.impl.mapper.toDomainId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class RoomFavoriteCache @Inject constructor(
+/**
+ * Room-backed implementation of [FavoriteCache].
+ *
+ * Singleton scoping comes from `:storage-plugin`'s `StorageModule` (Week 5 refactor);
+ * this class is Dagger-free.
+ */
+class RoomFavoriteCache(
     private val dao: FavoriteDao,
     private val clock: Clock
 ) : FavoriteCache {

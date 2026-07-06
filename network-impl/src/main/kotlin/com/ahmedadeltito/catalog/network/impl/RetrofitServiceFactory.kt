@@ -8,7 +8,6 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
-import javax.inject.Inject
 
 /**
  * Retrofit-backed [ServiceFactory]. Constructs OkHttp + Retrofit once; every `create<T>()`
@@ -16,8 +15,12 @@ import javax.inject.Inject
  *
  * The restdb-specific bit (the `x-apikey` header) is an interceptor here rather than
  * `@Header` on every endpoint — new endpoints in :catalog-impl don't have to remember it.
+ *
+ * Week 5 refactor: no `@Inject constructor`. :network-impl is Dagger-free; the
+ * wiring lives in :network-plugin, which builds this class manually inside its
+ * `@Provides` method. That keeps the "-impl is a pure adapter" invariant honest.
  */
-class RetrofitServiceFactory @Inject constructor(
+class RetrofitServiceFactory(
     private val config: HttpClientConfig
 ) : ServiceFactory {
 

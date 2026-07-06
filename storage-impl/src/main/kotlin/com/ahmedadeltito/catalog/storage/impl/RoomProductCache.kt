@@ -9,8 +9,6 @@ import com.ahmedadeltito.catalog.storage.impl.mapper.toEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Room-backed implementation of [ProductCache].
@@ -22,13 +20,14 @@ import javax.inject.Singleton
  * that table. `distinctUntilChanged()` ensures we don't emit identical successive lists
  * (Room can trigger a re-query even when the actual data hasn't changed — this deduplicates).
  *
- * ### Why `@Singleton`
+ * ### Singleton scoping (Week 5 note)
  *
- * Room `Database` instances are heavy (open a SQLite file handle). We want one per process,
- * so both the database and every DAO/cache-around-it are `@Singleton`. See [StorageModule].
+ * Room `Database` instances are heavy (open a SQLite file handle). We want one per process.
+ * As of Week 5's `-plugin` refactor, the singleton guarantee comes from the `@Provides
+ * @Singleton` in `:storage-plugin`'s `StorageModule`, not from `@Singleton` on this class —
+ * `:storage-impl` is now Dagger-free.
  */
-@Singleton
-class RoomProductCache @Inject constructor(
+class RoomProductCache(
     private val dao: ProductDao,
     private val clock: Clock
 ) : ProductCache {

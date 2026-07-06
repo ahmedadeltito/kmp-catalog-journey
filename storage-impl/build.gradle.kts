@@ -1,8 +1,11 @@
-// :storage-impl — Room-backed implementations of the cache ports.
+// :storage-impl — Room-backed implementations of the cache ports (Week 5).
 //
 // This is the ONE module in the codebase allowed to import androidx.room.*. Every other
-// module talks to storage through :storage-api's ports, which keeps the domain and every
-// feature Room-agnostic.
+// module talks to storage through :storage-api's ports.
+//
+// Week 5 refactor: `StorageModule` moved to :storage-plugin; this module is now Dagger-free.
+// It still needs Room + KSP for the DAO code generation, but the wiring layer (Dagger
+// `@Module`, `@Provides`) lives one module up.
 //
 // Android library (not pure Kotlin) because Room requires the Android runtime. Week 6's KMP
 // migration adds a sibling `:storage-impl-kmp` backed by SQLDelight for commonMain; this
@@ -38,7 +41,7 @@ android {
 }
 
 dependencies {
-    api(project(":storage-api"))                // implements ProductCache + FavoriteCache
+    api(project(":storage-api"))                // implements ProductCache + FavoriteCache + CartCache
     implementation(project(":catalog-api"))     // maps to/from domain models
 
     implementation(libs.androidx.room.runtime)
@@ -47,12 +50,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
 
-    // Dagger — StorageModule lives here (per Week 3B convention; Week 5's -plugin refactor
-    // will move it to :storage-plugin).
-    implementation(libs.dagger.core)
-    implementation(libs.javax.inject)
-    ksp(libs.dagger.compiler)
-
+    testImplementation(project(":testing"))         // ProductCacheContract + FavoriteCacheContract
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.turbine)

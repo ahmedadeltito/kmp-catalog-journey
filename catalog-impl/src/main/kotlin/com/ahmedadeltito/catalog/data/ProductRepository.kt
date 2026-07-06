@@ -13,7 +13,6 @@ import com.ahmedadeltito.catalog.network.api.create
 import com.ahmedadeltito.catalog.storage.api.ProductCache
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import javax.inject.Inject
 
 /**
  * Cache-first product repository (Week 4).
@@ -41,7 +40,7 @@ import javax.inject.Inject
  *     to the cache-first pivot.
  *   * The decorator chain (Logging, Retrying) still wraps this class — see `CatalogModule`.
  */
-class ProductRepository @Inject constructor(
+class ProductRepository(
     serviceFactory: ServiceFactory,
     private val cache: ProductCache
 ) : ProductRepositoryPort {
