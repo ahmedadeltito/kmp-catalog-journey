@@ -7,7 +7,6 @@ import com.ahmedadeltito.catalog.domain.port.ToggleFavoriteOutcome
 import com.ahmedadeltito.catalog.storage.api.FavoriteCache
 import com.ahmedadeltito.catalog.storage.api.SyncState
 import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
 
 /**
  * Optimistic-write favorite repository.
@@ -38,7 +37,7 @@ import javax.inject.Inject
  * That separation is what lets the UI stay snappy: no `loading` spinners on heart taps, no
  * animations waiting on a network fence.
  */
-class FavoriteRepository @Inject constructor(
+class FavoriteRepository(
     private val cache: FavoriteCache,
     private val syncScheduler: SyncScheduler
 ) : FavoriteRepositoryPort {

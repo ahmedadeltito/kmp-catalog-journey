@@ -1,9 +1,13 @@
 // :network-impl — the one place Retrofit / OkHttp are allowed to live.
-// Anyone downstream (:catalog-impl and up) sees only the abstractions from :network-api.
-// Moshi codegen lives in :catalog-impl — where the @JsonClass annotated DTOs live.
+//
+// Week 5 refactor: Dagger is gone from this module. The `@Module` moved to :network-plugin,
+// which now handles the wiring; this module holds nothing but the Retrofit-backed
+// adapter class. That's the "pure adapter" outcome the Hexagonal & Plugin Architecture
+// doc calls for: -impl is Kotlin + libraries (Retrofit, OkHttp, Moshi), no DI framework.
+//
+// Downstream (:catalog-impl and up) still sees only the abstractions from :network-api.
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.ksp)
 }
 
 java {
@@ -25,9 +29,4 @@ dependencies {
     implementation(libs.okhttp.core)
     implementation(libs.okhttp.logging)
     implementation(libs.moshi.core)
-
-    // NetworkModule + @Inject on RetrofitServiceFactory.
-    implementation(libs.dagger.core)
-    implementation(libs.javax.inject)
-    ksp(libs.dagger.compiler)
 }

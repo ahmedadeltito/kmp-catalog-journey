@@ -212,36 +212,55 @@ app/                        (thin — just the entry point)
 
 ### `week-05-hexagonal-plugin` — Hexagonal + Plugin Architecture
 
-**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests. **Opens with the `-impl` → `-plugin` refactor** that Week 3B deferred.
+**Adds:** Cart feature (with **cross-feature port to catalog**) + formalises ports & adapters + cross-cutting plugins (Analytics, Deep Links) + contract tests. **Opens with the `-impl` → `-plugin` refactor** that Week 3B deferred.
 
-**Refactor (before the new features land):**
-- Extract every Week 3B `@Module` out of its `-impl` counterpart into a dedicated `-plugin` sibling:
-  - `:catalog-plugin` (holds `CatalogModule`; `:catalog-impl` becomes Dagger-free)
-  - `:network-plugin` (holds `NetworkModule`)
-  - `:toggles-plugin` (holds `TogglesModule`)
-  - `:feature-list-plugin`, `:feature-search-plugin`, `:feature-detail-plugin`
-- After the refactor, `-impl` modules match the taxonomy from `Hexagonal & Plugin Architecture in Mobile.md`: pure adapters, zero Dagger. This is what unlocks the Week 6 KMP migration of `:catalog-impl` into `commonMain`.
+**New modules (17 → 32):**
+- `:plugin-api` — pure Kotlin `KernelPlugin<Dependency, Component>` contract
+- `:shared-api` — cross-feature ports: `ProductLookupPort` + `ProductDisplayInfo`
+- `:network-plugin`, `:toggles-plugin`, `:storage-plugin`, `:catalog-plugin` — Dagger `@Module`s + `KernelPlugin` objects extracted out of the `-impl` modules
+- `:feature-list-plugin`, `:feature-detail-plugin`, `:feature-search-plugin`, `:feature-favorites-plugin`, `:feature-cart-plugin` — feature Dagger modules + cross-feature adapters (e.g. `CartRepository`, `CartDeepLinkHandler`)
+- `:feature-cart` — Cart screen: `CartScreen`, `CartViewModel`, `CartRepositoryPort`, `CartSnapshot`, `CartRow`
+- `:analytics-api` + `:analytics-plugin` — `AnalyticsSink` + `AnalyticsEvent` + `@IntoSet` fan-out sink
+- `:deep-links-api` + `:deep-links-plugin` — `DeepLinkDispatcher` + `@IntoMap<String, DeepLinkHandler>`
 
-New (built on top of the refactor):
-- `features/cart-feature/`, `cart-plugin/`, `cart-toggles/`
-- `shared-api/` — cross-feature ports (`ProductLookupPort`, `AnalyticsEventsPort`)
-- `plugins/analytics-events-plugin/` — collects events from all features via `@IntoSet`
-- `plugins/deep-links-plugin/` — routes deep links via `@IntoMap<String, DeepLinkHandler>`
-- `KernelPlugin<Dependency, Component>` contract from doc §6.1
-- Contract tests for every port with ≥2 implementations
-- `TestKernelComponent` in `test-utils` module
+**Refactor (landed alongside the new features):**
+- Every `-impl` module (`:network-impl`, `:toggles-impl`, `:storage-impl`, `:catalog-impl`) becomes **Dagger-free** — no `@Inject constructor`, no `@Singleton`, no `dagger.*` imports. Adapters are plain classes; the `-plugin` module does manual construction in `@Provides`.
+- Every `*FeatureModule.kt` (Dagger `@Module` for a feature ViewModel) moves out of `:feature-*` into `:feature-*-plugin`. Features are now pure UI + ViewModel.
+- `:kernel/AppComponent.modules` swapped from `-impl` modules to `-plugin` modules; new `analyticsSink()` + `deepLinkDispatcher()` accessors.
+
+**New in the storage layer:**
+- `CartCache` + `CartLine` + `CartEntity` + `CartDao` — Room persistence for the cart, DB schema bumped to v2.
+- `InMemoryProductCache` + `InMemoryFavoriteCache` in `:testing` — second implementations of the storage ports, useful for tests and previews.
+
+**Cross-feature story (Cart ↔ Catalog):**
+- Cart depends on `:shared-api`'s `ProductLookupPort`, never on `:catalog-api`.
+- `:catalog-plugin` provides a `ProductLookupAdapter` that projects catalog `Product`s to `ProductDisplayInfo`.
+- `:feature-cart-plugin` provides a `CartRepository` that joins `CartCache` (storage) + `ProductLookupPort` (cross-feature) into the feature-owned `CartRepositoryPort`.
+- Zero direct feature-to-feature dependencies.
+
+**App shell changes:**
+- New Cart bottom tab in `:app`.
+- `MainActivity` resolves the launching URI via `DeepLinkDispatcher` and passes an `initialRoute` to `AppNavigation`.
+- Every route change logs an `AnalyticsEvent.ScreenViewed` via the injected `AnalyticsSink`.
+
+**Testing story:**
+- 63 new tests (170 total, up from 107).
+- Abstract contract tests: `ProductCacheContract` + `FavoriteCacheContract` in `:testing`. Two subclasses each — Room (under Robolectric) + InMemory. Same tests, two impls, proves the port really is a port.
+- Cross-cutting concerns: `FanOutAnalyticsSinkTest`, `MapBackedDeepLinkDispatcherTest`.
+- Cart: `CartViewModelTest`, `CartRepositoryTest`, `ProductLookupAdapterTest`.
 
 **Key patterns demonstrated:**
-- The `-impl` → `-plugin` split — Dagger stays out of pure adapters, DI wiring lives in its own module
-- The `KernelPlugin<Dep, Component>` contract — a uniform plugin shape for every core library
-- Cross-feature communication ONLY through shared-api ports (never direct feature-to-feature import)
-- Contract tests: same abstract test class runs against fake AND real implementations
-- Plugin architecture — behavior added by adding a plugin module, no central registry to edit
-- Wide-boundary integration tests using `TestKernelComponent`
+- The `-impl` → `-plugin` split — Dagger stays out of pure adapters, DI wiring lives in its own module.
+- The `KernelPlugin<Dep, Component>` contract — a uniform plugin shape for every core library, JVM-friendly.
+- Cross-feature communication ONLY through shared-api ports (never direct feature-to-feature import).
+- Projection at the port (`ProductDisplayInfo` vs. `Product`) — features only get the fields they actually need.
+- Cross-cutting concerns via multibindings: `@IntoSet<AnalyticsSink>` fan-out and `@IntoMap<String, DeepLinkHandler>` routing.
+- Contract tests: same abstract test class runs against InMemory AND Room implementations.
+- Feature-owned ports for feature-owned concerns (`CartRepositoryPort` lives inside `:feature-cart`).
 
 **Reference:** `Hexagonal & Plugin Architecture — Ports, Adapters & Replaceable Implementations` deck + doc + `Diagrams — Hexagonal & Plugin Architecture.md`.
 
-**Try it yourself:** Add a `notifications-plugin` that listens to analytics events via a `Flow` port and shows in-app toasts.
+**Try it yourself:** Add a `notifications-plugin` that contributes to `AnalyticsSink` via `@IntoSet` and shows an in-app toast for a subset of events. Or: add a second `ProductLookupPort` impl (say, a memory-only preview one) and swap it in via `:kernel` — the feature layer notices nothing.
 
 ---
 

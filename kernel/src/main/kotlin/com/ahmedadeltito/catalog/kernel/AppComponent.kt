@@ -1,58 +1,80 @@
 package com.ahmedadeltito.catalog.kernel
 
 import android.content.Context
-import com.ahmedadeltito.catalog.data.di.CatalogModule
+import com.ahmedadeltito.catalog.analytics.plugin.AnalyticsModule
+import com.ahmedadeltito.catalog.deeplinks.plugin.DeepLinksModule
 import com.ahmedadeltito.catalog.di.core.AppViewModelFactory
+import com.ahmedadeltito.catalog.domain.plugin.CatalogModule
 import com.ahmedadeltito.catalog.domain.port.SyncScheduler
 import com.ahmedadeltito.catalog.kernel.sync.CatalogWorkerFactory
 import com.ahmedadeltito.catalog.kernel.sync.SyncModule
 import com.ahmedadeltito.catalog.network.api.HttpClientConfig
-import com.ahmedadeltito.catalog.network.impl.NetworkModule
-import com.ahmedadeltito.catalog.storage.impl.StorageModule
+import com.ahmedadeltito.catalog.network.plugin.NetworkModule
+import com.ahmedadeltito.catalog.storage.plugin.StorageModule
 import com.ahmedadeltito.catalog.toggles.impl.ToggleOverrides
-import com.ahmedadeltito.catalog.toggles.impl.TogglesModule
+import com.ahmedadeltito.catalog.toggles.plugin.TogglesModule
+import com.ahmedadeltito.catalog.ui.cart.plugin.CartFeatureModule
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
-import com.ahmedadeltito.catalog.ui.favorites.di.FavoritesFeatureModule
-import com.ahmedadeltito.catalog.ui.list.di.ListFeatureModule
-import com.ahmedadeltito.catalog.ui.search.di.SearchFeatureModule
+import com.ahmedadeltito.catalog.ui.favorites.plugin.FavoritesFeatureModule
+import com.ahmedadeltito.catalog.ui.list.plugin.ListFeatureModule
+import com.ahmedadeltito.catalog.ui.search.plugin.SearchFeatureModule
 import dagger.BindsInstance
 import dagger.Component
 import javax.inject.Singleton
 
 /**
- * The one Dagger `@Component` in the app. Every `-impl` module and every feature module lists
- * its Dagger module here — and that's the ENTIRE plugin registration story for this branch.
+ * The one Dagger `@Component` in the app. Composes every plugin module into one graph.
+ *
+ * ### Week 5 shape
+ *
+ * Every capability now ships as a `-plugin` module holding its Dagger `@Module`. The kernel
+ * lists those plugin modules — network-plugin, toggles-plugin, storage-plugin, catalog-plugin,
+ * plus one feature-*-plugin per screen and the cross-cutting analytics + deep-links plugins.
+ *
+ * Adding a new library is:
+ *   1. Create `:xxx-api`, `:xxx-impl` (pure adapter, no Dagger), `:xxx-plugin`.
+ *   2. Add `implementation(project(":xxx-plugin"))` to `:kernel/build.gradle.kts`.
+ *   3. Add `XxxModule::class` to the [modules] list below.
  *
  * Adding a new feature is:
- *   1. Create `:feature-xxx` with its VM, screen, and an `XxxFeatureModule` that binds the VM
- *      via `@IntoMap @ViewModelKey(...)`.
- *   2. Add `implementation(project(":feature-xxx"))` to `:kernel/build.gradle.kts`.
- *   3. Add `XxxFeatureModule::class` to the [modules] list below.
+ *   1. Create `:feature-xxx` (UI + VM + state).
+ *   2. Create `:feature-xxx-plugin` with `XxxFeatureModule` binding the VM into the shared
+ *      `@IntoMap` `Map<Class<out ViewModel>, Provider<ViewModel>>`.
+ *   3. Add both to `:kernel/build.gradle.kts` and add `XxxFeatureModule::class` here.
  *
- * That's it. No new factory method in this file. No new switch case in `AppViewModelFactory`.
- * The `AppViewModelFactory` iterates the shared multibinding map without caring which VMs are
- * in it — that's the payoff of `@IntoMap` over Week 3A's hand-written factory methods.
+ * No new factory method appears in this file for either. The `AppViewModelFactory` iterates
+ * the shared multibinding map without caring which VMs are in it — that's the payoff of
+ * `@IntoMap` over Week 3A's hand-written factory methods.
  *
  * ### Why exactly these modules
  *
- *   * [NetworkModule] — binds `ServiceFactory` to Retrofit.
- *   * [CatalogModule] — builds the `Retrying(Logging(Real))` decorator chain and the
- *     favorites path (Week 4).
- *   * [StorageModule] — wires the Room database, DAOs, and the [ProductCache] +
- *     [FavoriteCache] ports (Week 4).
- *   * [SyncModule] — binds [SyncScheduler] to the WorkManager-backed implementation (Week 4).
- *   * [LoggingModule] — binds `LogSink` to the Android-backed implementation. This is the seam
- *     that keeps :catalog-impl free of `android.util.Log`.
- *   * [TogglesModule] — binds `Toggles` to `InMemoryToggles`. Overrides come via `@BindsInstance`.
- *   * `*FeatureModule`s — one per screen, each contributes its VM to the multibinding map.
- *     Detail is deliberately NOT here — its VM uses `@AssistedInject` and is exposed via
- *     [productDetailViewModelFactory] below.
+ * **Plugin modules (built via the Week 5 `-plugin` extraction):**
+ *   * [NetworkModule] — provides `ServiceFactory` + `NetworkComponent`.
+ *   * [StorageModule] — provides the Room database, DAOs, and `ProductCache` /
+ *     `FavoriteCache` / `CartCache` + `StorageComponent`.
+ *   * [TogglesModule] — provides `Toggles` + `TogglesComponent`.
+ *   * [CatalogModule] — builds the `Retrying(Logging(Real))` decorator chain, the favorites
+ *     path, the use cases, and provides `CatalogComponent`.
+ *
+ * **Feature plugins:**
+ *   * [ListFeatureModule] / [SearchFeatureModule] / [FavoritesFeatureModule] /
+ *     [CartFeatureModule] — each `@IntoMap`s its VM into the shared multibinding.
+ *   * Detail uses `@AssistedInject` and is exposed via [productDetailViewModelFactory].
+ *
+ * **Cross-cutting plugins (Week 5):**
+ *   * [AnalyticsModule] — collects `@IntoSet AnalyticsSink` contributions from every
+ *     feature plugin and exposes them as a fan-out `AnalyticsSink`.
+ *   * [DeepLinksModule] — collects `@IntoMap<String, DeepLinkHandler>` contributions and
+ *     exposes a `DeepLinkDispatcher`.
+ *
+ * **App-level infra:**
+ *   * [SyncModule] — binds `SyncScheduler` to the WorkManager-backed implementation.
+ *   * [LoggingModule] — binds `LogSink` to the Android-backed implementation. This is the
+ *     seam that keeps :catalog-impl free of `android.util.Log`.
  *
  * ### Runtime inputs via `@BindsInstance`
  *
- *   * [Context] — required by Room (DB open) and WorkManager (enqueue). Kernel is the ONE
- *     place Android imports meet the DI graph; wired-in via the `Application` at composition
- *     root.
+ *   * [Context] — required by Room (DB open) and WorkManager (enqueue).
  *   * [HttpClientConfig] — restdb credentials from BuildConfig.
  *   * [ToggleOverrides] — feature-flag overrides sourced from BuildConfig / a future remote.
  */
@@ -60,14 +82,17 @@ import javax.inject.Singleton
 @Component(
     modules = [
         NetworkModule::class,
-        CatalogModule::class,
         StorageModule::class,
+        TogglesModule::class,
+        CatalogModule::class,
         SyncModule::class,
         LoggingModule::class,
-        TogglesModule::class,
+        AnalyticsModule::class,
+        DeepLinksModule::class,
         ListFeatureModule::class,
         SearchFeatureModule::class,
-        FavoritesFeatureModule::class
+        FavoritesFeatureModule::class,
+        CartFeatureModule::class
     ]
 )
 interface AppComponent {
@@ -89,6 +114,18 @@ interface AppComponent {
      * start — the "flush anything that was pending from a previous session" pass.
      */
     fun syncScheduler(): SyncScheduler
+
+    /**
+     * The fan-out analytics sink — MainActivity can inspect it, tests can substitute it,
+     * and the app hands it to features that want to record events at composition root time.
+     */
+    fun analyticsSink(): com.ahmedadeltito.catalog.analytics.api.AnalyticsSink
+
+    /**
+     * The deep-link dispatcher — MainActivity feeds `Intent.data` into this and receives
+     * a `DeepLinkResult` telling it where to navigate.
+     */
+    fun deepLinkDispatcher(): com.ahmedadeltito.catalog.deeplinks.api.DeepLinkDispatcher
 
     /**
      * Component factory — the composition root builds the graph with a concrete

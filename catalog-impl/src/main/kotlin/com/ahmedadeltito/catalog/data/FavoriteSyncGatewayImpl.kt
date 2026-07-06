@@ -7,7 +7,6 @@ import com.ahmedadeltito.catalog.domain.model.ProductId
 import com.ahmedadeltito.catalog.domain.port.FavoriteSyncGateway
 import com.ahmedadeltito.catalog.network.api.ServiceFactory
 import com.ahmedadeltito.catalog.network.api.create
-import javax.inject.Inject
 
 /**
  * The concrete network-side sync for favorites — the piece the background worker calls to
@@ -18,7 +17,7 @@ import javax.inject.Inject
  * to the network ("push this truth to the server, now"). The worker owns the sequencing,
  * backoff, and rollback — see `SyncFavoriteWorker` in :kernel.
  */
-class FavoriteSyncGatewayImpl @Inject constructor(
+class FavoriteSyncGatewayImpl(
     serviceFactory: ServiceFactory
 ) : FavoriteSyncGateway {
 

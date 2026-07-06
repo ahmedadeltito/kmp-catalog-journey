@@ -1,11 +1,13 @@
-// :toggles-impl — in-memory implementation of :toggles-api plus the Dagger module that binds
-// it. Pure Kotlin, so it can migrate to KMP in Week 6 with no rewrite.
+// :toggles-impl — in-memory implementation of :toggles-api. Pure Kotlin, so it can migrate
+// to KMP in Week 6 with no rewrite.
 //
-// Week 4+ can add a :toggles-impl-remote alongside this one for Firebase Remote Config /
-// LaunchDarkly. The kernel decides which one to include.
+// Week 5 refactor: no Dagger here. The `TogglesModule` moved to :toggles-plugin — this
+// module now holds only the `InMemoryToggles` adapter and `ToggleOverrides` value class.
+//
+// A future :toggles-impl-remote (Firebase Remote Config, LaunchDarkly, etc.) would live
+// alongside this module. The plugin decides which impl to wire.
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.ksp)
 }
 
 java {
@@ -21,10 +23,6 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 dependencies {
     api(project(":toggles-api"))
-
-    implementation(libs.dagger.core)
-    implementation(libs.javax.inject)
-    ksp(libs.dagger.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)

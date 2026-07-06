@@ -85,9 +85,13 @@ happy path you'll want the collection:
 
 ---
 
-## Step 5 — Create the `orders` collection (Week 5+)
+## Step 5 — Create the `orders` collection (Week 5+ — optional)
 
-If you're only working on Weeks 1–4, **skip this entirely** and come back when you get to the Cart feature in Week 5. Weeks 1–4 do not touch `orders`.
+**Skip this for Weeks 1–5.** Week 5's Cart feature is **entirely local-first**: cart lines
+live in the on-device Room database (`CartCache` / `CartEntity` / `CartDao`) and never touch
+the network. Tapping "Checkout" today just clears the local cart. The `orders` collection
+below only becomes relevant if you extend Cart with a server-backed checkout — either as
+the Week 5 bonus task, or in a later week.
 
 1. **Collections → New Collection** → name it `orders`.
 2. Add these fields:
@@ -112,7 +116,7 @@ If you're only working on Weeks 1–4, **skip this entirely** and come back when
 
 4. Save.
 
-> Why not restdb's "child collection" (relations) for `items`? Restdb's relations shine when you need to query orders by *any* item's `productId` server-side. We aggregate cart data client-side (Week 5's Cart is a local-first feature), so the query pressure lives on-device — a plain `json` blob is the simpler shape.
+> Why not restdb's "child collection" (relations) for `items`? Restdb's relations shine when you need to query orders by *any* item's `productId` server-side. The Cart feature aggregates client-side (Room + `CartCache` locally), so the query pressure lives on-device — a plain `json` blob is the simpler shape when you do wire up the sync.
 
 ---
 

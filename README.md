@@ -10,7 +10,7 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
-> **You are on `week-04-offline-first`.** The read path is now a reactive Room cache — every screen observes `Flow` and refreshes explicitly. A new `Favorites` tab demonstrates optimistic writes with rollback: the heart flips instantly, WorkManager syncs to restdb.io in the background and rolls back on terminal failure. Two new modules (`:storage-api`, `:storage-impl`) hide Room behind the same port pattern used for network, and `:feature-favorites` demonstrates how cheap adding a new screen becomes once the plumbing is in place. **14 → 17 modules, 107 tests all green.** Read [`docs/branches/week-04-offline-first.md`](docs/branches/week-04-offline-first.md) for the full walkthrough.
+> **You are on `week-05-hexagonal-plugin`.** Every `-impl` module is now Dagger-free — Dagger `@Module`s moved into sibling `-plugin` modules. A `KernelPlugin<Dep, Component>` contract formalises how the composition root discovers plugins. A new **Cart** tab is added the honest way: it depends on a `ProductLookupPort` in `:shared-api` (never on `:catalog-api`), and `:catalog-plugin` provides the adapter — proving cross-feature communication can happen without cross-feature dependencies. Two new cross-cutting plugins ship: `:analytics-plugin` (fan-out `@IntoSet<AnalyticsSink>`) and `:deep-links-plugin` (`@IntoMap<String, DeepLinkHandler>` for URL routing). Contract tests (`ProductCacheContract`, `FavoriteCacheContract`) run against both Room and in-memory impls to prove the port really is a port. **17 → 32 modules, 170 tests all green.** Read [`docs/branches/week-05-hexagonal-plugin.md`](docs/branches/week-05-hexagonal-plugin.md) for the full walkthrough.
 
 ---
 
@@ -137,34 +137,53 @@ kmp-catalog-journey/
 │       ├── week-02-design-patterns.md
 │       ├── week-03a-modular-structure.md
 │       ├── week-03b-di-dagger.md
-│       └── week-04-offline-first.md         ← this branch, explained
+│       ├── week-04-offline-first.md
+│       └── week-05-hexagonal-plugin.md     ← this branch, explained
 │
-├── app/                               ← thin Android application shell + WorkManager Configuration.Provider
-├── kernel/                            ← composition root: AppComponent, LoggingModule, SyncModule, WorkManager workers + factory
+├── app/                               ← thin Android shell + deep-link resolution + analytics wiring
+├── kernel/                            ← composition root: AppComponent (composes -plugin modules), workers, sync module
 ├── di-core/                           ← shared DI vocabulary (AppViewModelFactory, @ViewModelKey)
+├── plugin-api/                        ← pure Kotlin: KernelPlugin<Dependency, Component> contract
+├── shared-api/                        ← pure Kotlin: ProductLookupPort + ProductDisplayInfo (cross-feature)
 ├── ui-common/                         ← theme + shared composables (ProductImage, ProductRow)
 │
 ├── feature-list/                      ← Product List: cache-backed VM + heart icons on rows
+├── feature-list-plugin/               ← Dagger @Module for ListViewModel multibinding
 ├── feature-detail/                    ← Product Detail: cache-backed VM + heart in top app bar
+├── feature-detail-plugin/             ← Dagger @Module for DetailViewModel multibinding
 ├── feature-search/                    ← Search: cache-snapshot search + favorite-aware results
-├── feature-favorites/                 ← Favorites: observes intersection of product cache + favorite set
+├── feature-search-plugin/             ← Dagger @Module for SearchViewModel multibinding
+├── feature-favorites/                 ← Favorites: observes product cache × favorites set
+├── feature-favorites-plugin/          ← Dagger @Module for FavoritesViewModel multibinding
+├── feature-cart/                      ← NEW: Cart screen + CartRepositoryPort + CartSnapshot
+├── feature-cart-plugin/               ← NEW: CartRepository adapter + CartDeepLinkHandler + Dagger module
 │
 ├── catalog-api/                       ← pure Kotlin: domain models + ports (Flow-based) + use cases + SyncScheduler port
-├── catalog-impl/                      ← pure Kotlin: cache-first ProductRepository + FavoriteRepository + decorators + CatalogModule
+├── catalog-impl/                      ← pure Kotlin, Dagger-free: cache-first ProductRepository + FavoriteRepository + decorators
+├── catalog-plugin/                    ← NEW: CatalogModule (Dagger @Provides) + ProductLookupAdapter
 │
-├── storage-api/                       ← pure Kotlin: ProductCache + FavoriteCache ports (Flow reads, suspend writes)
-├── storage-impl/                      ← Android library: Room DB + DAOs + entity mappers + Room-backed cache impls + StorageModule
+├── storage-api/                       ← pure Kotlin: ProductCache + FavoriteCache + CartCache ports
+├── storage-impl/                      ← Android library, Dagger-free: Room DB + DAOs + cache impls
+├── storage-plugin/                    ← NEW: StorageModule + StoragePlugin + StorageDependencies (needs Context)
 │
-├── network-api/                       ← pure Kotlin: ServiceFactory contract
-├── network-impl/                      ← pure Kotlin: Retrofit + OkHttp + Moshi + NetworkModule
+├── network-api/                       ← pure Kotlin: ServiceFactory + NetworkComponent contracts
+├── network-impl/                      ← pure Kotlin, Dagger-free: Retrofit + OkHttp + Moshi
+├── network-plugin/                    ← NEW: NetworkModule + NetworkPlugin
 │
-├── toggles-api/                       ← pure Kotlin: Toggle<T> + Toggles interface + CatalogToggles registry
-├── toggles-impl/                      ← pure Kotlin: InMemoryToggles + TogglesModule
+├── toggles-api/                       ← pure Kotlin: Toggle<T> + Toggles + TogglesComponent
+├── toggles-impl/                      ← pure Kotlin, Dagger-free: InMemoryToggles
+├── toggles-plugin/                    ← NEW: TogglesModule + TogglesPlugin
 │
-└── testing/                           ← pure Kotlin: SampleProducts + FakeProductRepository + FakeFavoriteRepository + MainDispatcherRule
+├── analytics-api/                     ← NEW: AnalyticsSink + AnalyticsEvent sealed hierarchy
+├── analytics-plugin/                  ← NEW: FanOutAnalyticsSink + @IntoSet multibinding
+├── deep-links-api/                    ← NEW: DeepLinkHandler + DeepLinkUri + DeepLinkDispatcher
+├── deep-links-plugin/                 ← NEW: MapBackedDeepLinkDispatcher + @IntoMap multibinding
+│
+└── testing/                           ← pure Kotlin: SampleProducts, fakes, MainDispatcherRule,
+                                          InMemory cache impls, ProductCacheContract, FavoriteCacheContract
 ```
 
-Week 4 adds three modules (`:storage-api`, `:storage-impl`, `:feature-favorites`) and reshapes the read path from suspend-then-return to Flow-based cache reads + explicit refreshes.
+Week 5 grows the module list from 17 to 32: extracts every Dagger `@Module` into a sibling `-plugin` module, adds the Cart feature with cross-feature communication through `:shared-api`, ships two new cross-cutting plugins (analytics + deep-links), and adds contract tests that run against both Room and in-memory cache impls.
 
 ---
 
