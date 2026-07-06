@@ -44,6 +44,13 @@ no framework annotations. Their `@Provides` methods live in `CatalogModule` in `
 Trades three lines of provider boilerplate for keeping the domain module framework-free —
 essential for the Week 6 KMP migration.
 
+> **Heads-up on the taxonomy.** The course's `Hexagonal & Plugin Architecture in Mobile.md`
+> prescribes a five-suffix taxonomy (`-api` + `-impl` + `-plugin` + `-toggles` + `-feature`).
+> This branch uses **four** — no `-plugin` modules. The Dagger `@Module` code lives inside its
+> `-impl` (or `feature-*`) counterpart instead. Deliberate scope call for this branch;
+> Week 5 (Hexagonal & Plugin Architecture) does the `-impl` → `-plugin` refactor as its
+> opening move. Full discussion in the [taxonomy gap section](#the--plugin-module-split--the-deliberate-gap).
+
 ---
 
 ## The Dagger concepts this branch teaches, in the order they show up
@@ -383,17 +390,69 @@ self-review:
 
 ## What we're intentionally NOT doing this week
 
+### The `-plugin` module split — the deliberate gap
+
+If you have the course's `Hexagonal & Plugin Architecture in Mobile.md` open next to this
+branch, you'll notice a taxonomy mismatch. The doc prescribes a **five-suffix taxonomy** —
+`-api`, `-impl`, `-plugin`, `-toggles`, `-feature`. This branch uses **four** — no `-plugin`
+modules exist.
+
+Instead, the Dagger `@Module` code (`CatalogModule`, `NetworkModule`, `TogglesModule`,
+`ListFeatureModule`, `SearchFeatureModule`, `LoggingModule`) lives inside its natural home:
+
+- `CatalogModule.kt` → inside `:catalog-impl`
+- `NetworkModule.kt` → inside `:network-impl`
+- `TogglesModule.kt` → inside `:toggles-impl`
+- `ListFeatureModule.kt` → inside `:feature-list`
+- `SearchFeatureModule.kt` → inside `:feature-search`
+- `LoggingModule.kt` → inside `:kernel`
+
+**Per the doc's ideal**, those Dagger modules should each move into a dedicated `-plugin`
+sibling (`:catalog-plugin`, `:network-plugin`, `:toggles-plugin`, `:feature-list-plugin`, etc.)
+so that `-impl` modules stay pure adapters with no Dagger annotations on their classpath.
+
+**Why the shortcut this week?** Week 3B's teaching goal is Dagger fundamentals — `@Component`,
+multibindings, `@AssistedInject`, `@Qualifier`, `@BindsInstance`. Bundling `@Module` code
+inside `-impl` keeps the module count at 14 (was 11) instead of ~20, so the branch stays
+focused on the Dagger concepts rather than the module ceremony.
+
+**What this costs us**, and where it gets paid back:
+
+1. **Week 6 (KMP) will feel this.** Dagger doesn't work in `commonMain`. To migrate
+   `:catalog-impl` into KMP-shared code, the Dagger `@Module` has to move out first.
+   That's the `-plugin` split — done at Week 5 exactly so Week 6 lands cleanly.
+2. **Alternative impls are less swappable today.** Adding a `:catalog-impl-cached` in
+   Week 4 will require duplicating the `@Module` wiring (or editing `CatalogModule`).
+   Once Week 5 does the split, alternatives become drop-in.
+3. **The taxonomy mismatch is a real credibility gap.** Called out in this doc up-front so
+   students expect the follow-up in Week 5 rather than wondering why the sample app
+   deviates from the reference doc.
+
+**Week 5** — Hexagonal & Plugin Architecture — is where this gets fixed properly. That
+branch will:
+
+- Refactor every `-impl` module by extracting its `@Module` into a new `-plugin` sibling
+- Introduce the `KernelPlugin<Dependency, Component>` contract from section 6.1 of the doc
+- Add cross-cutting plugin modules (analytics, deep-links) that demonstrate the pattern's
+  full payoff — `@IntoSet FeatureRegistration`, subcomponents, feature-level scoping
+
+The refactor itself is a great teaching moment: **watch what changes when we split**, and
+you'll see exactly why the doc prescribes the taxonomy that way.
+
+### Other deferrals
+
 - **Per-feature `-api`/`-impl` split.** Would work cleanly, but tripling module count would
-  obscure the DI lesson. Revisit in Week 5+ (hexagonal).
+  obscure the DI lesson. Revisit in Week 5 alongside the `-plugin` refactor if it earns its
+  keep.
 - **Subcomponents / custom scopes.** `@Singleton` is enough at this size. Introducing
   `@FeatureScope` for per-feature caches waits until Week 5's plugin architecture, where the
   pain justifies the tool.
 - **Autowired NavHost via `@IntoSet FeatureEntry`.** The plugin pattern is complete on the DI
   side (`@IntoMap` for VMs); the nav side still hand-lists routes. A `NavigationCoordinator`
-  abstraction that removes even the `composable(...)` calls is a later-weeks story.
+  abstraction that removes even the `composable(...)` calls is a Week 5 story.
 - **A remote-backed `Toggles` implementation.** `InMemoryToggles` fed by BuildConfig covers
-  the demo. A `RemoteToggles` reading Firebase Remote Config drops in as a new `:toggles-impl-remote`
-  module with zero code changes above the kernel.
+  the demo. A `RemoteToggles` reading Firebase Remote Config drops in as a new
+  `:toggles-impl-remote` module with zero code changes above the kernel.
 - **Compile-time verification of the `-impl` visibility rule.** Still human-enforced via
   module dependencies. A convention plugin that catches `implementation(project(":*-impl"))`
   in feature modules is worth building later.

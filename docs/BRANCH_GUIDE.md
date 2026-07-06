@@ -205,17 +205,28 @@ New:
 
 ### `week-05-hexagonal-plugin` — Hexagonal + Plugin Architecture
 
-**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests.
+**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests. **Opens with the `-impl` → `-plugin` refactor** that Week 3B deferred.
 
-New:
+**Refactor (before the new features land):**
+- Extract every Week 3B `@Module` out of its `-impl` counterpart into a dedicated `-plugin` sibling:
+  - `:catalog-plugin` (holds `CatalogModule`; `:catalog-impl` becomes Dagger-free)
+  - `:network-plugin` (holds `NetworkModule`)
+  - `:toggles-plugin` (holds `TogglesModule`)
+  - `:feature-list-plugin`, `:feature-search-plugin`, `:feature-detail-plugin`
+- After the refactor, `-impl` modules match the taxonomy from `Hexagonal & Plugin Architecture in Mobile.md`: pure adapters, zero Dagger. This is what unlocks the Week 6 KMP migration of `:catalog-impl` into `commonMain`.
+
+New (built on top of the refactor):
 - `features/cart-feature/`, `cart-plugin/`, `cart-toggles/`
 - `shared-api/` — cross-feature ports (`ProductLookupPort`, `AnalyticsEventsPort`)
 - `plugins/analytics-events-plugin/` — collects events from all features via `@IntoSet`
 - `plugins/deep-links-plugin/` — routes deep links via `@IntoMap<String, DeepLinkHandler>`
+- `KernelPlugin<Dependency, Component>` contract from doc §6.1
 - Contract tests for every port with ≥2 implementations
 - `TestKernelComponent` in `test-utils` module
 
 **Key patterns demonstrated:**
+- The `-impl` → `-plugin` split — Dagger stays out of pure adapters, DI wiring lives in its own module
+- The `KernelPlugin<Dep, Component>` contract — a uniform plugin shape for every core library
 - Cross-feature communication ONLY through shared-api ports (never direct feature-to-feature import)
 - Contract tests: same abstract test class runs against fake AND real implementations
 - Plugin architecture — behavior added by adding a plugin module, no central registry to edit
