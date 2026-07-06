@@ -22,12 +22,18 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 dependencies {
     api(project(":catalog-api"))
     implementation(project(":network-api"))
+    implementation(project(":toggles-api"))
 
     implementation(libs.retrofit.core)       // @GET / @Path / Response<T>
     implementation(libs.moshi.core)          // @JsonClass / @Json on ProductDto
     ksp(libs.moshi.kotlin.codegen)           // generates ProductDtoJsonAdapter at build time
 
     implementation(libs.kotlinx.coroutines.core)
+
+    // Dagger — CatalogModule + @Inject on repositories/decorators.
+    implementation(libs.dagger.core)
+    implementation(libs.javax.inject)
+    ksp(libs.dagger.compiler)
 
     testImplementation(project(":testing"))
     testImplementation(libs.junit)

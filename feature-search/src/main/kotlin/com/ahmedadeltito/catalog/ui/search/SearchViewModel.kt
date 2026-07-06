@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * UDF ViewModel for the Search screen. Same shape as Week 1, plus:
@@ -26,6 +27,12 @@ import kotlinx.coroutines.launch
  *  - Sort strategy as ViewModel state — changing it re-runs the same query.
  *
  * Debounce interval is a constructor param so tests can dial it down to `0`.
+ *
+ * Week 3B: the secondary `@Inject`-annotated constructor is what Dagger uses in production —
+ * it picks the app-shipped defaults for `queryFactory` and `debounceMillis`. The primary
+ * constructor with default values stays for tests, which need to inject a mock use case
+ * and a zero debounce. Dagger + Kotlin default-value parameters don't mix; two constructors is
+ * the cleanest way to keep both worlds happy.
  */
 @OptIn(FlowPreview::class)
 class SearchViewModel(
@@ -33,6 +40,13 @@ class SearchViewModel(
     private val queryFactory: SearchQueryFactory = SearchQueryFactory,
     private val debounceMillis: Long = 300L
 ) : ViewModel() {
+
+    @Inject
+    constructor(searchProducts: SearchProductsUseCase) : this(
+        searchProducts = searchProducts,
+        queryFactory = SearchQueryFactory,
+        debounceMillis = 300L
+    )
 
     private val _state = MutableStateFlow<SearchUiState>(SearchUiState.Idle())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()

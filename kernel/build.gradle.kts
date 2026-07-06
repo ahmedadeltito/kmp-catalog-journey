@@ -9,6 +9,7 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -32,17 +33,27 @@ android {
 dependencies {
     // Contracts — public API for downstream modules.
     api(project(":catalog-api"))
+    api(project(":di-core"))                       // AppViewModelFactory + @ViewModelKey are surfaced from AppComponent
+
+    // Toggles: contract exposed so :app can read CatalogToggles when building overrides.
+    api(project(":toggles-api"))
 
     // The one place `-impl` modules get wired.
     implementation(project(":catalog-impl"))
     implementation(project(":network-api"))
     implementation(project(":network-impl"))
+    implementation(project(":toggles-impl"))
 
-    // Features — for their ViewModel factories.
+    // Features — for their VM types + DI modules.
     implementation(project(":feature-list"))
     implementation(project(":feature-detail"))
     implementation(project(":feature-search"))
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Dagger — the @Component lives here.
+    implementation(libs.dagger.core)
+    implementation(libs.javax.inject)
+    ksp(libs.dagger.compiler)
 }

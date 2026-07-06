@@ -23,6 +23,6 @@ private object SystemLogSink : LogSink {
     }
 
     override fun w(tag: String, message: String) {
-        java.lang.System.err.println("W/$tag: $message")
+        System.err.println("W/$tag: $message")
     }
 }

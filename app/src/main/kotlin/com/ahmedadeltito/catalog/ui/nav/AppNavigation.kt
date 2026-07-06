@@ -8,6 +8,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -18,7 +21,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ahmedadeltito.catalog.domain.model.ProductId
-import com.ahmedadeltito.catalog.kernel.KernelContainer
+import com.ahmedadeltito.catalog.kernel.AppComponent
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailScreen
 import com.ahmedadeltito.catalog.ui.detail.ProductDetailViewModel
 import com.ahmedadeltito.catalog.ui.list.ProductListScreen
@@ -30,11 +33,26 @@ import com.ahmedadeltito.catalog.ui.theme.CatalogBackground
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextPrimary
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextSecondary
 
+/**
+ * Top-level NavHost.
+ *
+ * Compare with Week 3A: the container used to hand out one VM factory per screen
+ * (`container.productListVmFactory()` etc.). Now there's a single [AppViewModelFactory][com.ahmedadeltito.catalog.di.core.AppViewModelFactory]
+ * for every non-assisted VM — the plugin pattern in action. Adding a new feature composes
+ * onto this graph without editing this file's `composable(...)` call at all.
+ *
+ * The one exception is the detail VM: it needs a runtime `productId` argument, so it's
+ * exposed via an assisted factory ([ProductDetailViewModel.Factory]) that this shell wraps
+ * in a tiny per-instance [ViewModelProvider.Factory].
+ */
 @Composable
-fun AppNavigation(container: KernelContainer) {
+fun AppNavigation(component: AppComponent) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    val vmFactory = component.viewModelFactory()
+    val detailFactory = component.productDetailViewModelFactory()
 
     Scaffold(
         containerColor = CatalogBackground,
@@ -49,8 +67,7 @@ fun AppNavigation(container: KernelContainer) {
             startDestination = Destinations.LIST
         ) {
             composable(Destinations.LIST) {
-                val vm: ProductListViewModel =
-                    viewModel(factory = container.productListVmFactory())
+                val vm: ProductListViewModel = viewModel(factory = vmFactory)
                 ProductListScreen(
                     onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
                     contentPadding = paddingValues,
@@ -59,8 +76,7 @@ fun AppNavigation(container: KernelContainer) {
             }
 
             composable(Destinations.SEARCH) {
-                val vm: SearchViewModel =
-                    viewModel(factory = container.searchVmFactory())
+                val vm: SearchViewModel = viewModel(factory = vmFactory)
                 SearchScreen(
                     onOpenProduct = { id -> navController.navigate(Destinations.detailRoute(id.value)) },
                     contentPadding = paddingValues,
@@ -74,9 +90,17 @@ fun AppNavigation(container: KernelContainer) {
             ) { entry ->
                 val rawId = entry.arguments?.getString(Destinations.DETAIL_ARG_ID).orEmpty()
                 val productId = ProductId(rawId)
+
+                // Assisted factories don't fit ViewModelProvider directly, so wrap once per
+                // productId. `remember(productId)` scopes the wrapper to the back stack entry.
+                // Pass the raw String to `create(...)` — see ProductDetailViewModel for why
+                // the factory boundary avoids the ProductId value class.
+                val perInstanceFactory = remember(productId) {
+                    assistedViewModelFactory { detailFactory.create(productId.value) }
+                }
                 val vm: ProductDetailViewModel = viewModel(
                     key = "detail-${productId.value}",
-                    factory = container.productDetailVmFactory(productId)
+                    factory = perInstanceFactory
                 )
                 ProductDetailScreen(
                     onBack = { navController.popBackStack() },
@@ -85,6 +109,23 @@ fun AppNavigation(container: KernelContainer) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Tiny bridge between Dagger's `@AssistedFactory` world and Compose's `viewModel()`. The one
+ * pattern-y line: `viewModel()` expects a [ViewModelProvider.Factory]; we adapt any `() -> VM`
+ * closure into one. The closure captures the runtime arg (`productId`) once at construction.
+ */
+private inline fun <reified VM : ViewModel> assistedViewModelFactory(
+    crossinline create: () -> VM
+): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        require(modelClass.isAssignableFrom(VM::class.java)) {
+            "Unexpected ViewModel class: $modelClass"
+        }
+        return create() as T
     }
 }
 

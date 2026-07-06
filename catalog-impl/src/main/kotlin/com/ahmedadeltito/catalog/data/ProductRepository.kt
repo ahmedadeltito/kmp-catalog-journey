@@ -10,6 +10,7 @@ import com.ahmedadeltito.catalog.domain.port.ProductRepositoryPort
 import com.ahmedadeltito.catalog.domain.search.SearchQuery
 import com.ahmedadeltito.catalog.network.api.ServiceFactory
 import com.ahmedadeltito.catalog.network.api.create
+import javax.inject.Inject
 
 /**
  * Week 1 adapter: talks straight to restdb. Later weeks will swap this out (or wrap it in a
@@ -29,7 +30,7 @@ import com.ahmedadeltito.catalog.network.api.create
  *  - Business rules (belong in use cases).
  *  - UI concerns like formatting money (belong in ViewModels).
  */
-class ProductRepository(
+class ProductRepository @Inject constructor(
     serviceFactory: ServiceFactory
 ) : ProductRepositoryPort {
 

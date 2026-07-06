@@ -3,6 +3,7 @@
 // Moshi codegen lives in :catalog-impl — where the @JsonClass annotated DTOs live.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ksp)
 }
 
 java {
@@ -24,4 +25,9 @@ dependencies {
     implementation(libs.okhttp.core)
     implementation(libs.okhttp.logging)
     implementation(libs.moshi.core)
+
+    // NetworkModule + @Inject on RetrofitServiceFactory.
+    implementation(libs.dagger.core)
+    implementation(libs.javax.inject)
+    ksp(libs.dagger.compiler)
 }

@@ -15,6 +15,9 @@ import com.ahmedadeltito.catalog.domain.search.SortStrategy
  *
  * That's it. Both concerns live behind interfaces, so we can add pagination, dedup, "recently
  * viewed" boosting, etc. later without touching the ViewModel.
+ *
+ * Week 3B: constructed by Dagger via `CatalogModule.provideSearchProductsUseCase`. No
+ * `@Inject` annotation here so `:catalog-api` stays a Dagger-free module.
  */
 class SearchProductsUseCase(
     private val repository: ProductRepositoryPort

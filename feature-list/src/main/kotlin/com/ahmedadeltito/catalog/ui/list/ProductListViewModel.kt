@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * UDF ViewModel for the Product List screen.
@@ -25,7 +26,7 @@ import kotlinx.coroutines.launch
  *  - Handles intents in `onIntent(...)` — every state change happens here.
  *  - Emits one-shot navigation via `_navEvents` (Channel, not StateFlow — nav is a fact, not a state).
  */
-class ProductListViewModel(
+class ProductListViewModel @Inject constructor(
     private val listProducts: ListProductsUseCase
 ) : ViewModel() {
 

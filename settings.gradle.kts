@@ -22,20 +22,22 @@ dependencyResolutionManagement {
 
 rootProject.name = "kmp-catalog-journey"
 
-// ---- Suffix-based module taxonomy (Week 3A) --------------------------------
+// ---- Suffix-based module taxonomy (Week 3A + 3B) ---------------------------
 //
 // Rules the layout enforces:
-//   * -api  → contract, pure Kotlin. Zero framework imports. Anyone can depend.
-//   * -impl → concrete adapter for one -api. Only :kernel is allowed to depend on it.
-//   * feature-* → end-user UI. Depends on -api modules + :ui-common, never on -impl.
-//   * :kernel → the ONE place -impl modules get wired. Every new feature grows this file —
-//     that's the pain that Week 3B's Dagger multibindings fix.
-//   * :app → thin shell (Application, Activity, nav). Depends on :kernel + :feature-*.
+//   * -api      → contract, pure Kotlin. Zero framework imports. Anyone can depend.
+//   * -impl     → concrete adapter for one -api. Only :kernel is allowed to depend on it.
+//   * -toggles  → feature-flag contracts (Week 3B).
+//   * feature-* → end-user UI. Depends on -api modules + :ui-common + :di-core.
+//   * :di-core  → Dagger scope + annotations shared by every module that participates in DI.
+//   * :kernel   → the ONE place -impl modules get wired via an @Component.
+//   * :app      → thin shell (Application, Activity, nav). Depends on :kernel + :feature-*.
 //
 include(":app")
 
 include(":kernel")
 include(":ui-common")
+include(":di-core")
 
 include(":feature-list")
 include(":feature-detail")
@@ -46,5 +48,8 @@ include(":catalog-impl")
 
 include(":network-api")
 include(":network-impl")
+
+include(":toggles-api")
+include(":toggles-impl")
 
 include(":testing")

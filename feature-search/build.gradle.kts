@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -31,6 +32,7 @@ android {
 dependencies {
     api(project(":catalog-api"))
     implementation(project(":ui-common"))
+    implementation(project(":di-core"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -41,6 +43,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.kotlinx.coroutines.android)
+
+    // Dagger — @Inject on the VM + SearchFeatureModule multibinding.
+    implementation(libs.dagger.core)
+    implementation(libs.javax.inject)
+    ksp(libs.dagger.compiler)
 
     testImplementation(project(":testing"))
     testImplementation(libs.junit)
