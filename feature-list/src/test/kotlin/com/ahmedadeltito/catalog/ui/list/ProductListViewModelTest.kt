@@ -2,7 +2,10 @@ package com.ahmedadeltito.catalog.ui.list
 
 import app.cash.turbine.test
 import com.ahmedadeltito.catalog.domain.error.DomainError
-import com.ahmedadeltito.catalog.domain.usecase.ListProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ObserveProductListUseCase
+import com.ahmedadeltito.catalog.domain.usecase.RefreshProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ToggleFavoriteUseCase
+import com.ahmedadeltito.catalog.testing.FakeFavoriteRepository
 import com.ahmedadeltito.catalog.testing.FakeProductRepository
 import com.ahmedadeltito.catalog.testing.MainDispatcherRule
 import com.ahmedadeltito.catalog.testing.SampleProducts
@@ -14,16 +17,16 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * UDF flow under test:
+ * Week 4 offline-first UDF flow:
  *
- *   [init]                       → Loading
- *   loadProducts() (happy path)  → Loaded(products)
- *   loadProducts() (empty)       → Empty
- *   loadProducts() (network)     → Error(Network, canRetry=true)
- *   loadProducts() (not found)   → Error(NotFound, canRetry=false)
- *   Refresh from Loaded          → Loaded(isRefreshing=true) → Loaded(isRefreshing=false)
- *   Retry from Error             → Loading → Loaded
- *   OpenProduct intent           → emits NavEvent, state unchanged
+ *   [init]                             → Loading
+ *   cache emits + refresh succeeds     → Loaded(items, isRefreshing=false)
+ *   cache emits empty + refresh succeeds → Empty
+ *   cache empty + refresh fails         → Error(canRetry=true|false)
+ *   Refresh from Loaded                 → Loaded(isRefreshing=true) → (isRefreshing=false)
+ *   Retry from Error                    → Loading → Loaded
+ *   OpenProduct intent                  → nav event, state unchanged
+ *   ToggleFavorite                      → cache re-emits with heart flipped
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProductListViewModelTest {
@@ -31,30 +34,37 @@ class ProductListViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun viewModelWith(repo: FakeProductRepository): ProductListViewModel =
-        ProductListViewModel(ListProductsUseCase(repo))
+    private fun viewModelWith(
+        products: FakeProductRepository = FakeProductRepository(),
+        favorites: FakeFavoriteRepository = FakeFavoriteRepository()
+    ): ProductListViewModel =
+        ProductListViewModel(
+            observeProductList = ObserveProductListUseCase(products, favorites),
+            refreshProducts = RefreshProductsUseCase(products),
+            toggleFavorite = ToggleFavoriteUseCase(favorites)
+        )
 
     @Test
-    fun `initial state is Loading`() = runTest {
+    fun `initial state is Loading before observers emit`() = runTest {
         val vm = viewModelWith(FakeProductRepository().withProducts(SampleProducts.All))
         assertThat(vm.state.value).isEqualTo(ProductListUiState.Loading)
     }
 
     @Test
-    fun `moves to Loaded on happy path`() = runTest {
+    fun `moves to Loaded when cache has products`() = runTest {
         val vm = viewModelWith(FakeProductRepository().withProducts(SampleProducts.All))
 
         advanceUntilIdle()
 
         val state = vm.state.value
         assertThat(state).isInstanceOf(ProductListUiState.Loaded::class.java)
-        assertThat((state as ProductListUiState.Loaded).products)
-            .containsExactlyElementsIn(SampleProducts.All)
-        assertThat(state.isRefreshing).isFalse()
+        val loaded = state as ProductListUiState.Loaded
+        assertThat(loaded.items.map { it.product }).containsExactlyElementsIn(SampleProducts.All)
+        assertThat(loaded.isRefreshing).isFalse()
     }
 
     @Test
-    fun `moves to Empty when repository returns no products`() = runTest {
+    fun `moves to Empty when refresh succeeds against empty cache`() = runTest {
         val vm = viewModelWith(FakeProductRepository())
 
         advanceUntilIdle()
@@ -64,7 +74,7 @@ class ProductListViewModelTest {
 
     @Test
     fun `moves to Error on network failure and canRetry is true`() = runTest {
-        val repo = FakeProductRepository().apply { failNextListWith = DomainError.Network }
+        val repo = FakeProductRepository().apply { failNextRefreshWith = DomainError.Network }
         val vm = viewModelWith(repo)
 
         advanceUntilIdle()
@@ -76,7 +86,7 @@ class ProductListViewModelTest {
 
     @Test
     fun `NotFound error disables retry`() = runTest {
-        val repo = FakeProductRepository().apply { failNextListWith = DomainError.NotFound }
+        val repo = FakeProductRepository().apply { failNextRefreshWith = DomainError.NotFound }
         val vm = viewModelWith(repo)
 
         advanceUntilIdle()
@@ -90,10 +100,8 @@ class ProductListViewModelTest {
         val repo = FakeProductRepository().withProducts(SampleProducts.All)
         val vm = viewModelWith(repo)
         advanceUntilIdle()
-        // We're now in Loaded(isRefreshing = false).
 
         vm.state.test {
-            // Consume the current Loaded state.
             val loaded = awaitItem()
             assertThat(loaded).isInstanceOf(ProductListUiState.Loaded::class.java)
 
@@ -101,7 +109,7 @@ class ProductListViewModelTest {
 
             val refreshing = awaitItem() as ProductListUiState.Loaded
             assertThat(refreshing.isRefreshing).isTrue()
-            assertThat(refreshing.products).isNotEmpty()
+            assertThat(refreshing.items).isNotEmpty()
 
             advanceUntilIdle()
 
@@ -110,17 +118,18 @@ class ProductListViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
 
-        assertThat(repo.listCallCount).isEqualTo(2)
+        // Initial refresh on init + user-triggered refresh = 2 calls.
+        assertThat(repo.refreshProductsCallCount).isEqualTo(2)
     }
 
     @Test
     fun `Retry from Error goes Loading then Loaded`() = runTest {
-        val repo = FakeProductRepository().apply { failNextListWith = DomainError.Network }
+        val repo = FakeProductRepository().apply { failNextRefreshWith = DomainError.Network }
         val vm = viewModelWith(repo)
         advanceUntilIdle()
         assertThat(vm.state.value).isInstanceOf(ProductListUiState.Error::class.java)
 
-        // Second call succeeds — the fake already cleared the failure flag.
+        // Second call succeeds — the fake already cleared the failure flag, seed products now.
         repo.withProducts(SampleProducts.All)
 
         vm.state.test {
@@ -128,7 +137,10 @@ class ProductListViewModelTest {
             vm.onIntent(ProductListUiIntent.Retry)
             assertThat(awaitItem()).isEqualTo(ProductListUiState.Loading)
             advanceUntilIdle()
-            assertThat(awaitItem()).isInstanceOf(ProductListUiState.Loaded::class.java)
+            // Cache emission arrives before the refresh-completion state update.
+            skipItems(0)
+            val final = expectMostRecentItem()
+            assertThat(final).isInstanceOf(ProductListUiState.Loaded::class.java)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -150,5 +162,25 @@ class ProductListViewModelTest {
         }
 
         assertThat(vm.state.value).isEqualTo(beforeState)
+    }
+
+    @Test
+    fun `ToggleFavorite flips the heart on the corresponding item`() = runTest {
+        val products = FakeProductRepository().withProducts(SampleProducts.All)
+        val favorites = FakeFavoriteRepository()
+        val vm = viewModelWith(products, favorites)
+        advanceUntilIdle()
+
+        val before = vm.state.value as ProductListUiState.Loaded
+        val keyboardItemBefore = before.items.first { it.product.id == SampleProducts.Keyboard.id }
+        assertThat(keyboardItemBefore.isFavorite).isFalse()
+
+        vm.onIntent(ProductListUiIntent.ToggleFavorite(SampleProducts.Keyboard.id))
+        advanceUntilIdle()
+
+        val after = vm.state.value as ProductListUiState.Loaded
+        val keyboardItemAfter = after.items.first { it.product.id == SampleProducts.Keyboard.id }
+        assertThat(keyboardItemAfter.isFavorite).isTrue()
+        assertThat(favorites.toggleCallCount).isEqualTo(1)
     }
 }

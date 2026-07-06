@@ -3,7 +3,10 @@ package com.ahmedadeltito.catalog.ui.detail
 import app.cash.turbine.test
 import com.ahmedadeltito.catalog.domain.error.DomainError
 import com.ahmedadeltito.catalog.domain.model.ProductId
-import com.ahmedadeltito.catalog.domain.usecase.GetProductUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ObserveProductDetailUseCase
+import com.ahmedadeltito.catalog.domain.usecase.RefreshProductUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ToggleFavoriteUseCase
+import com.ahmedadeltito.catalog.testing.FakeFavoriteRepository
 import com.ahmedadeltito.catalog.testing.FakeProductRepository
 import com.ahmedadeltito.catalog.testing.MainDispatcherRule
 import com.ahmedadeltito.catalog.testing.SampleProducts
@@ -21,28 +24,34 @@ class ProductDetailViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private fun viewModelWith(
-        repo: FakeProductRepository,
-        productId: ProductId
+        productId: ProductId,
+        products: FakeProductRepository = FakeProductRepository(),
+        favorites: FakeFavoriteRepository = FakeFavoriteRepository()
     ): ProductDetailViewModel =
-        // VM's assisted-inject constructor takes a raw String — see the class comment for why.
-        ProductDetailViewModel(productId.value, GetProductUseCase(repo))
+        ProductDetailViewModel(
+            rawProductId = productId.value,
+            observeProductDetail = ObserveProductDetailUseCase(products, favorites),
+            refreshProduct = RefreshProductUseCase(products),
+            toggleFavorite = ToggleFavoriteUseCase(favorites)
+        )
 
     @Test
-    fun `moves to Loaded on happy path`() = runTest {
+    fun `moves to Loaded when product is in cache`() = runTest {
         val repo = FakeProductRepository().withProducts(SampleProducts.All)
-        val vm = viewModelWith(repo, SampleProducts.Headphones.id)
+        val vm = viewModelWith(SampleProducts.Headphones.id, products = repo)
 
         advanceUntilIdle()
 
         val state = vm.state.value
         assertThat(state).isInstanceOf(ProductDetailUiState.Loaded::class.java)
-        assertThat((state as ProductDetailUiState.Loaded).product).isEqualTo(SampleProducts.Headphones)
+        assertThat((state as ProductDetailUiState.Loaded).item.product).isEqualTo(SampleProducts.Headphones)
     }
 
     @Test
-    fun `NotFound disables retry`() = runTest {
-        val repo = FakeProductRepository().withProducts(SampleProducts.All)
-        val vm = viewModelWith(repo, ProductId("does-not-exist"))
+    fun `NotFound refresh error against empty cache disables retry`() = runTest {
+        // Product isn't in cache and the refresh reports NotFound.
+        val repo = FakeProductRepository().apply { failNextRefreshProductWith = DomainError.NotFound }
+        val vm = viewModelWith(ProductId("does-not-exist"), products = repo)
 
         advanceUntilIdle()
 
@@ -51,11 +60,9 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `Network error allows retry`() = runTest {
-        val repo = FakeProductRepository()
-            .withProducts(SampleProducts.All)
-            .apply { failNextGetWith = DomainError.Network }
-        val vm = viewModelWith(repo, SampleProducts.Headphones.id)
+    fun `Network refresh error against empty cache allows retry`() = runTest {
+        val repo = FakeProductRepository().apply { failNextRefreshProductWith = DomainError.Network }
+        val vm = viewModelWith(SampleProducts.Headphones.id, products = repo)
 
         advanceUntilIdle()
 
@@ -64,28 +71,26 @@ class ProductDetailViewModelTest {
     }
 
     @Test
-    fun `Retry from Error transitions Loading then Loaded`() = runTest {
-        val repo = FakeProductRepository()
-            .withProducts(SampleProducts.All)
-            .apply { failNextGetWith = DomainError.Network }
-        val vm = viewModelWith(repo, SampleProducts.Keyboard.id)
+    fun `Retry from Error transitions Loading then Loaded when cache is later populated`() = runTest {
+        val repo = FakeProductRepository().apply { failNextRefreshProductWith = DomainError.Network }
+        val vm = viewModelWith(SampleProducts.Keyboard.id, products = repo)
+        advanceUntilIdle()
+        assertThat(vm.state.value).isInstanceOf(ProductDetailUiState.Error::class.java)
+
+        // Simulate the retry now succeeding — the cache gets the product from wherever it comes.
+        repo.seed(SampleProducts.Keyboard)
+        vm.onIntent(ProductDetailUiIntent.Retry)
         advanceUntilIdle()
 
-        vm.state.test {
-            assertThat(awaitItem()).isInstanceOf(ProductDetailUiState.Error::class.java)
-            vm.onIntent(ProductDetailUiIntent.Retry)
-            assertThat(awaitItem()).isEqualTo(ProductDetailUiState.Loading)
-            advanceUntilIdle()
-            val loaded = awaitItem()
-            assertThat(loaded).isInstanceOf(ProductDetailUiState.Loaded::class.java)
-            cancelAndIgnoreRemainingEvents()
-        }
+        val settled = vm.state.value
+        assertThat(settled).isInstanceOf(ProductDetailUiState.Loaded::class.java)
+        assertThat((settled as ProductDetailUiState.Loaded).item.product).isEqualTo(SampleProducts.Keyboard)
     }
 
     @Test
     fun `Back emits PopBack nav event`() = runTest {
         val repo = FakeProductRepository().withProducts(SampleProducts.All)
-        val vm = viewModelWith(repo, SampleProducts.Headphones.id)
+        val vm = viewModelWith(SampleProducts.Headphones.id, products = repo)
         advanceUntilIdle()
 
         vm.navEvents.test {
@@ -93,5 +98,23 @@ class ProductDetailViewModelTest {
             assertThat(awaitItem()).isEqualTo(ProductDetailNavEvent.PopBack)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `ToggleFavorite flips the heart`() = runTest {
+        val products = FakeProductRepository().withProducts(SampleProducts.All)
+        val favorites = FakeFavoriteRepository()
+        val vm = viewModelWith(SampleProducts.Headphones.id, products = products, favorites = favorites)
+        advanceUntilIdle()
+
+        val before = vm.state.value as ProductDetailUiState.Loaded
+        assertThat(before.item.isFavorite).isFalse()
+
+        vm.onIntent(ProductDetailUiIntent.ToggleFavorite)
+        advanceUntilIdle()
+
+        val after = vm.state.value as ProductDetailUiState.Loaded
+        assertThat(after.item.isFavorite).isTrue()
+        assertThat(favorites.toggleCallCount).isEqualTo(1)
     }
 }

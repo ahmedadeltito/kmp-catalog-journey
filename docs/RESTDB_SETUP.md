@@ -59,7 +59,33 @@ Every branch from Week 1 onward uses this collection.
 
 ---
 
-## Step 4 — Create the `orders` collection (Week 5+)
+## Step 4 — Create the `favorites` collection (Week 4+)
+
+If you're only working on Weeks 1–3, **skip this** — the app doesn't touch favorites until Week 4.
+
+Week 4 adds a Favorites tab. Every time the user taps a heart, the app writes locally
+first (optimistic), then a WorkManager job pushes the change to restdb. If this collection
+doesn't exist, restdb returns `404` — the app rolls the local write back and the heart goes
+grey again. That's actually a good end-to-end demo of the rollback pattern, but for the
+happy path you'll want the collection:
+
+1. **Collections → New Collection** → name it `favorites`.
+2. Add these fields:
+
+| Field name | Type | Required | Notes |
+| :---- | :---- | :---- | :---- |
+| `productId` | Text | ✅ | The restdb `_id` of a row in the `products` collection |
+
+3. Save.
+
+> Why not a relation to `products`? Restdb's relation type would work, but we treat favorites
+> as a lightweight audit log rather than a normalized relation — one string per row, no joins,
+> deletes are `DELETE /favorites/{id}` by the restdb-generated `_id`. Optimistic-write rollback
+> is easier to reason about with this simpler shape.
+
+---
+
+## Step 5 — Create the `orders` collection (Week 5+)
 
 If you're only working on Weeks 1–4, **skip this entirely** and come back when you get to the Cart feature in Week 5. Weeks 1–4 do not touch `orders`.
 
@@ -90,7 +116,7 @@ If you're only working on Weeks 1–4, **skip this entirely** and come back when
 
 ---
 
-## Step 5 — Get your API key
+## Step 6 — Get your API key
 
 1. In the sidebar, click **Settings → API**.
 2. You'll see two keys: **Read-only** and **Full access**.
@@ -101,7 +127,7 @@ If you're only working on Weeks 1–4, **skip this entirely** and come back when
 
 ---
 
-## Step 6 — Configure the app
+## Step 7 — Configure the app
 
 1. In the repo root, copy the template:
    ```bash
@@ -120,7 +146,7 @@ If you're only working on Weeks 1–4, **skip this entirely** and come back when
 
 ---
 
-## Step 7 — Seed some sample products
+## Step 8 — Seed some sample products
 
 You need at least a few products to see anything in the app.
 
@@ -269,7 +295,7 @@ The `-d @seed-products.json` sends the entire array in one request. restdb accep
 
 ---
 
-## Step 8 — Verify the API works
+## Step 9 — Verify the API works
 
 Test one endpoint from your terminal:
 

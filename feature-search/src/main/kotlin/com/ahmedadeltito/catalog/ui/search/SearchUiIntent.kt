@@ -16,4 +16,7 @@ sealed interface SearchUiIntent {
 
     /** Row tapped — navigate to detail. */
     data class OpenProduct(val id: ProductId) : SearchUiIntent
+
+    /** Heart tapped on a search result — fire-and-forget favorite toggle. */
+    data class ToggleFavorite(val id: ProductId) : SearchUiIntent
 }

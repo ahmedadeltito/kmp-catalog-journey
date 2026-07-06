@@ -5,6 +5,8 @@ import com.ahmedadeltito.catalog.domain.error.DomainError
 import com.ahmedadeltito.catalog.domain.search.ByPriceAsc
 import com.ahmedadeltito.catalog.domain.search.ByRatingDesc
 import com.ahmedadeltito.catalog.domain.usecase.SearchProductsUseCase
+import com.ahmedadeltito.catalog.domain.usecase.ToggleFavoriteUseCase
+import com.ahmedadeltito.catalog.testing.FakeFavoriteRepository
 import com.ahmedadeltito.catalog.testing.FakeProductRepository
 import com.ahmedadeltito.catalog.testing.MainDispatcherRule
 import com.ahmedadeltito.catalog.testing.SampleProducts
@@ -22,10 +24,12 @@ class SearchViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private fun viewModelWith(
-        repo: FakeProductRepository = FakeProductRepository().withProducts(SampleProducts.All),
+        products: FakeProductRepository = FakeProductRepository().withProducts(SampleProducts.All),
+        favorites: FakeFavoriteRepository = FakeFavoriteRepository(),
         debounceMillis: Long = 0L
     ): SearchViewModel = SearchViewModel(
-        searchProducts = SearchProductsUseCase(repo),
+        searchProducts = SearchProductsUseCase(products, favorites),
+        toggleFavorite = ToggleFavoriteUseCase(favorites),
         debounceMillis = debounceMillis
     )
 
@@ -40,7 +44,7 @@ class SearchViewModelTest {
     @Test
     fun `blank input keeps us in Idle without touching the repo`() = runTest {
         val repo = FakeProductRepository().withProducts(SampleProducts.All)
-        val vm = viewModelWith(repo)
+        val vm = viewModelWith(products = repo)
 
         vm.onIntent(SearchUiIntent.QueryChanged("   "))
         advanceUntilIdle()
@@ -57,8 +61,9 @@ class SearchViewModelTest {
 
         val state = vm.state.value
         assertThat(state).isInstanceOf(SearchUiState.Loaded::class.java)
-        assertThat((state as SearchUiState.Loaded).products).containsExactly(SampleProducts.Keyboard)
-        assertThat(state.queryEcho).isEqualTo("keyboard")
+        val loaded = state as SearchUiState.Loaded
+        assertThat(loaded.items.map { it.product }).containsExactly(SampleProducts.Keyboard)
+        assertThat(loaded.queryEcho).isEqualTo("keyboard")
     }
 
     @Test
@@ -79,7 +84,7 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         val state = vm.state.value as SearchUiState.Loaded
-        assertThat(state.products).containsExactly(SampleProducts.CoffeeMug)
+        assertThat(state.items.map { it.product }).containsExactly(SampleProducts.CoffeeMug)
     }
 
     @Test
@@ -87,7 +92,7 @@ class SearchViewModelTest {
         val repo = FakeProductRepository()
             .withProducts(SampleProducts.All)
             .apply { failNextSearchWith = DomainError.Network }
-        val vm = viewModelWith(repo)
+        val vm = viewModelWith(products = repo)
 
         vm.onIntent(SearchUiIntent.QueryChanged("headphones"))
         advanceUntilIdle()
@@ -102,7 +107,7 @@ class SearchViewModelTest {
         val repo = FakeProductRepository()
             .withProducts(SampleProducts.All)
             .apply { failNextSearchWith = DomainError.Network }
-        val vm = viewModelWith(repo)
+        val vm = viewModelWith(products = repo)
 
         vm.onIntent(SearchUiIntent.QueryChanged("headphones"))
         advanceUntilIdle()
@@ -116,21 +121,22 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `SortSelected on Loaded resorts the current results without a new search`() = runTest {
+    fun `SortSelected on Loaded re-runs the search with the new sort`() = runTest {
         val repo = FakeProductRepository().withProducts(SampleProducts.All)
-        val vm = viewModelWith(repo)
+        val vm = viewModelWith(products = repo)
         vm.onIntent(SearchUiIntent.QueryChanged("e"))
         advanceUntilIdle()
         val callsBefore = repo.searchCallCount
 
         vm.onIntent(SearchUiIntent.SortSelected(ByPriceAsc))
+        advanceUntilIdle()
 
         val state = vm.state.value as SearchUiState.Loaded
         assertThat(state.activeSort).isEqualTo(ByPriceAsc)
-        val prices = state.products.map { it.priceCents }
+        val prices = state.items.map { it.product.priceCents }
         assertThat(prices).isInOrder()
-        // Sorting is a local operation — no new server hit.
-        assertThat(repo.searchCallCount).isEqualTo(callsBefore)
+        // Sort re-runs the search once more so favorite state stays fresh (Week 4 change).
+        assertThat(repo.searchCallCount).isEqualTo(callsBefore + 1)
     }
 
     @Test
@@ -156,5 +162,23 @@ class SearchViewModelTest {
         }
 
         assertThat(vm.state.value).isEqualTo(stateBefore)
+    }
+
+    @Test
+    fun `ToggleFavorite flips the heart in the current results`() = runTest {
+        val products = FakeProductRepository().withProducts(SampleProducts.All)
+        val favorites = FakeFavoriteRepository()
+        val vm = viewModelWith(products = products, favorites = favorites)
+        vm.onIntent(SearchUiIntent.QueryChanged("keyboard"))
+        advanceUntilIdle()
+
+        val before = vm.state.value as SearchUiState.Loaded
+        assertThat(before.items.single().isFavorite).isFalse()
+
+        vm.onIntent(SearchUiIntent.ToggleFavorite(SampleProducts.Keyboard.id))
+        advanceUntilIdle()
+
+        val after = vm.state.value as SearchUiState.Loaded
+        assertThat(after.items.single().isFavorite).isTrue()
     }
 }

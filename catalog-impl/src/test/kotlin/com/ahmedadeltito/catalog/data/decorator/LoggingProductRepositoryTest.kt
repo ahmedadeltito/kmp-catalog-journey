@@ -10,8 +10,14 @@ import org.junit.Test
 
 /**
  * The Logging decorator has one interesting property: it must not alter behaviour. Tests here
- * pin that: same return value on success, same exception on failure, and every call produces at
- * least one log line.
+ * pin that: same return value on success, same exception on failure, and every side-effecty
+ * call produces at least one log line.
+ *
+ * ### Week 4 note
+ *
+ * `observeProducts()` and `observeProduct(id)` are pass-through — the decorator no longer
+ * logs Flow subscriptions (they happen on every UI mount, would drown out the signal).
+ * We only test the logged surface: `refreshProducts`, `refreshProduct`, `searchProducts`.
  */
 class LoggingProductRepositoryTest {
 
@@ -22,39 +28,37 @@ class LoggingProductRepositoryTest {
     }
 
     @Test
-    fun `listProducts returns delegate value and logs one line on success`() = runTest {
+    fun `refreshProducts succeeds silently and logs one line`() = runTest {
         val delegate = FakeProductRepository().withProducts(SampleProducts.All)
         val sink = RecordingSink()
         val repo = LoggingProductRepository(delegate, log = sink)
 
-        val result = repo.listProducts()
+        repo.refreshProducts()
 
-        assertThat(result).isEqualTo(SampleProducts.All)
         assertThat(sink.entries).hasSize(1)
         val (level, message) = sink.entries.single()
         assertThat(level).isEqualTo("d")
-        assertThat(message).contains("listProducts()")
-        assertThat(message).contains("${SampleProducts.All.size} items")
+        assertThat(message).contains("refreshProducts()")
     }
 
     @Test
-    fun `getProduct includes the id in the log line`() = runTest {
+    fun `refreshProduct includes the id in the log line`() = runTest {
         val delegate = FakeProductRepository().withProducts(SampleProducts.All)
         val sink = RecordingSink()
         val repo = LoggingProductRepository(delegate, log = sink)
 
-        repo.getProduct(SampleProducts.Keyboard.id)
+        repo.refreshProduct(SampleProducts.Keyboard.id)
 
         assertThat(sink.entries.single().second).contains(SampleProducts.Keyboard.id.value)
     }
 
     @Test
     fun `logs a warning and rethrows on failure`() = runTest {
-        val delegate = FakeProductRepository().apply { failNextListWith = DomainError.Network }
+        val delegate = FakeProductRepository().apply { failNextRefreshWith = DomainError.Network }
         val sink = RecordingSink()
         val repo = LoggingProductRepository(delegate, log = sink)
 
-        val error = runCatching { repo.listProducts() }.exceptionOrNull()
+        val error = runCatching { repo.refreshProducts() }.exceptionOrNull()
 
         assertThat(error).isInstanceOf(DomainError.Network::class.java)
         val (level, message) = sink.entries.single()

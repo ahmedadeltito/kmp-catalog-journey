@@ -38,8 +38,8 @@ android {
         applicationId = "com.ahmedadeltito.catalog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.4.0-week3b"
+        versionCode = 5
+        versionName = "0.5.0-week4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -94,6 +94,7 @@ dependencies {
     implementation(project(":feature-list"))
     implementation(project(":feature-detail"))
     implementation(project(":feature-search"))
+    implementation(project(":feature-favorites"))
     implementation(project(":ui-common"))
     implementation(project(":catalog-api"))       // ProductId in the nav args
 

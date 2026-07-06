@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_body">Tap the heart on any product to save it here for later.</string>
+    <string name="favorites_error_title">Something went wrong</string>
+    <string name="favorites_error_retry">Try again</string>
+    <string name="favorites_unfavorite_content_description">Remove from favorites</string>
+</resources>

@@ -22,6 +22,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 dependencies {
     api(project(":catalog-api"))
     implementation(project(":network-api"))
+    implementation(project(":storage-api"))
     implementation(project(":toggles-api"))
 
     implementation(libs.retrofit.core)       // @GET / @Path / Response<T>

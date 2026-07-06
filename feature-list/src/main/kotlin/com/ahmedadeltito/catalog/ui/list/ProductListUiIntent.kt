@@ -6,8 +6,7 @@ import com.ahmedadeltito.catalog.domain.model.ProductId
  * Every user-driven action the Product List screen can send back to the ViewModel.
  *
  * UDF rule: the screen never mutates state directly. It dispatches an intent, the ViewModel
- * decides how state should change, the screen re-renders. This makes ViewModels trivial to test —
- * feed them intents in a test and observe the state transitions.
+ * decides how state should change, the screen re-renders.
  */
 sealed interface ProductListUiIntent {
 
@@ -16,4 +15,7 @@ sealed interface ProductListUiIntent {
     data object Retry : ProductListUiIntent
 
     data class OpenProduct(val id: ProductId) : ProductListUiIntent
+
+    /** Tapping the heart on a row. Fire-and-forget from the ViewModel's perspective. */
+    data class ToggleFavorite(val id: ProductId) : ProductListUiIntent
 }

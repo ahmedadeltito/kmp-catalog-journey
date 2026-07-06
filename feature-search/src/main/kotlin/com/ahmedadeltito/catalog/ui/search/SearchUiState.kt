@@ -1,16 +1,20 @@
 package com.ahmedadeltito.catalog.ui.search
 
-import com.ahmedadeltito.catalog.domain.model.Product
+import com.ahmedadeltito.catalog.domain.model.ProductListItem
 import com.ahmedadeltito.catalog.domain.search.SortStrategy
 
 /**
  * Same four canonical shapes as the List screen — Idle (instead of the auto-loading state) /
  * Loading / Loaded / Error — plus one extra: `NoMatches` when a valid query returned zero rows.
- * "No matches for 'xyz'" is a very different UX from "Search something" (Idle) — sealed states
- * make that explicit.
  *
- * `activeSort` lives on every non-error state so the sort chip is always in sync with what the
- * user picked, regardless of what state the results are in.
+ * ### Week 4 note
+ *
+ * Results are `ProductListItem` (product + favorite state) rather than raw `Product` — same
+ * as List. That's what lets the shared `ProductRow` composable render search results with the
+ * heart icon in the correct filled/outlined state.
+ *
+ * `activeSort` lives on every non-error state so the sort chip is always in sync with what
+ * the user picked, regardless of what state the results are in.
  */
 sealed interface SearchUiState {
 
@@ -28,12 +32,12 @@ sealed interface SearchUiState {
 
     /** A query succeeded with 1+ results. */
     data class Loaded(
-        val products: List<Product>,
+        val items: List<ProductListItem>,
         val queryEcho: String,
         override val activeSort: SortStrategy
     ) : SearchUiState
 
-    /** A query succeeded but returned nothing. `queryEcho` is what we tell the user we searched for. */
+    /** A query succeeded but returned nothing. */
     data class NoMatches(
         val queryEcho: String,
         override val activeSort: SortStrategy

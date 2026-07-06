@@ -7,6 +7,7 @@ package com.ahmedadeltito.catalog.ui.nav
 object Destinations {
     const val LIST = "list"
     const val SEARCH = "search"
+    const val FAVORITES = "favorites"
 
     private const val DETAIL_BASE = "detail"
     const val DETAIL_ARG_ID = "productId"
@@ -15,5 +16,5 @@ object Destinations {
     fun detailRoute(id: String): String = "$DETAIL_BASE/$id"
 
     /** Routes that appear in the bottom navigation. Detail is intentionally not in here. */
-    val BOTTOM_BAR_ROUTES: Set<String> = setOf(LIST, SEARCH)
+    val BOTTOM_BAR_ROUTES: Set<String> = setOf(LIST, SEARCH, FAVORITES)
 }

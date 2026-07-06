@@ -1,6 +1,5 @@
 package com.ahmedadeltito.catalog.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,18 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -41,19 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ahmedadeltito.catalog.domain.model.Product
 import com.ahmedadeltito.catalog.domain.model.ProductId
+import com.ahmedadeltito.catalog.domain.model.ProductListItem
 import com.ahmedadeltito.catalog.domain.search.SortStrategy
-import com.ahmedadeltito.catalog.ui.common.ProductImage
-import com.ahmedadeltito.catalog.ui.common.formatPrice
+import com.ahmedadeltito.catalog.ui.common.ProductRow
 import com.ahmedadeltito.catalog.ui.theme.CatalogAccent
 import com.ahmedadeltito.catalog.ui.theme.CatalogBackground
 import com.ahmedadeltito.catalog.ui.theme.CatalogError
-import com.ahmedadeltito.catalog.ui.theme.CatalogHighlight
 import com.ahmedadeltito.catalog.ui.theme.CatalogSurface
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextPrimary
 import com.ahmedadeltito.catalog.ui.theme.CatalogTextSecondary
@@ -120,8 +111,9 @@ fun SearchScreen(
                 is SearchUiState.Idle -> IdleHint()
                 is SearchUiState.Loading -> LoadingBlock()
                 is SearchUiState.Loaded -> ResultsList(
-                    products = s.products,
-                    onOpen = { viewModel.onIntent(SearchUiIntent.OpenProduct(it)) }
+                    items = s.items,
+                    onOpen = { viewModel.onIntent(SearchUiIntent.OpenProduct(it)) },
+                    onToggleFavorite = { viewModel.onIntent(SearchUiIntent.ToggleFavorite(it)) }
                 )
                 is SearchUiState.NoMatches -> EmptyResults(query = s.queryEcho)
                 is SearchUiState.Error -> ErrorBlock(
@@ -224,62 +216,22 @@ private fun CenterMessage(title: String, body: String) {
 }
 
 @Composable
-private fun ResultsList(products: List<Product>, onOpen: (ProductId) -> Unit) {
+private fun ResultsList(
+    items: List<ProductListItem>,
+    onOpen: (ProductId) -> Unit,
+    onToggleFavorite: (ProductId) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(items = products, key = { it.id.value }) { product ->
-            SearchResultRow(product = product, onClick = { onOpen(product.id) })
-        }
-    }
-}
-
-@Composable
-private fun SearchResultRow(product: Product, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = CatalogSurface),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ProductImage(
-                imageUrl = product.imageUrl,
-                contentDescription = product.name,
-                modifier = Modifier.size(64.dp),
-                cornerRadius = 8
+        items(items = items, key = { it.product.id.value }) { item ->
+            ProductRow(
+                item = item,
+                onClick = onOpen,
+                onToggleFavorite = onToggleFavorite
             )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = product.name,
-                    color = CatalogTextPrimary,
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = product.category,
-                    color = CatalogTextSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = formatPrice(product.priceCents, product.currency),
-                    color = CatalogHighlight,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
         }
     }
 }

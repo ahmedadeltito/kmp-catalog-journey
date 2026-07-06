@@ -178,28 +178,35 @@ app/                        (thin — just the entry point)
 
 ### `week-04-offline-first` — Offline-First Data
 
-**Adds:** Favorites feature + Room caching + reactive `StateFlow` cache + optimistic updates with rollback + WorkManager for durable writes.
+**Adds:** Favorites feature + Room caching + reactive `Flow`-based cache + optimistic writes with rollback + WorkManager for durable background sync.
 
-New:
-- `features/favorites-feature/`, `favorites-plugin/`, `favorites-toggles/`
-- `core/storage-api/`, `storage-impl/`, `storage-plugin/` (Room database)
-- `data/cache/ProductCache.kt` — reactive cache port
-- `data/cache/RoomProductCache.kt` — Room-backed impl
-- Optimistic favorite toggle in `FavoritesRepository`
-- `SyncFavoriteWorker.kt` — WorkManager background sync
+**New modules (14 → 17):**
+- `:storage-api` — pure Kotlin `ProductCache` + `FavoriteCache` ports (Flow-based reads + suspend writes) + `SyncState` enum
+- `:storage-impl` — Android library holding Room (entities, DAOs, `CatalogDatabase`, mappers), `RoomProductCache`, `RoomFavoriteCache`, `Clock` fun interface, and `StorageModule`
+- `:feature-favorites` — Favorites screen + `FavoritesViewModel` + `FavoritesFeatureModule` (same shape as `:feature-list`)
+
+**Existing modules that changed:**
+- `:catalog-api` — `ProductRepositoryPort` reshaped from suspend to `Flow`-based reads + explicit refresh; new `FavoriteRepositoryPort`, `SyncScheduler`, `FavoriteSyncGateway` ports; new `ProductListItem` domain model; six new use cases (`ObserveProductListUseCase`, `ObserveProductDetailUseCase`, `ObserveFavoriteProductsUseCase`, `RefreshProductsUseCase`, `RefreshProductUseCase`, `ToggleFavoriteUseCase`); old `ListProductsUseCase`/`GetProductUseCase` deleted
+- `:catalog-impl` — `ProductRepository` refactored to cache-first (reads from cache, writes on refresh); new `FavoriteRepository` (optimistic write + schedule sync); new `FavoriteSyncGatewayImpl`; `CatalogModule` updated with the new wiring
+- `:kernel` — `WorkManagerSyncScheduler` (implements `SyncScheduler` port) + `SyncFavoriteWorker` + `ReconcileFavoritesWorker` + `CatalogWorkerFactory` (all `@AssistedInject`-ed via Dagger) + `SyncModule` binding the scheduler port; `AppComponent` gains `context: Context` via `@BindsInstance` and exposes `workerFactory()` + `syncScheduler()`
+- `:feature-list` / `:feature-detail` — reactive rewrite: observe cache flow + trigger refresh; new heart icon on rows / in top bar; `Loaded` state now carries `ProductListItem` + `isRefreshing`
+- `:feature-search` — uses cache snapshot for search (no network round-trip); returns `ProductListItem` so results show favorite state
+- `:ui-common` — new shared `ProductRow` composable reused by List / Search / Favorites
+- `:app` — new `Favorites` bottom tab; `CatalogApp` implements `Configuration.Provider` for the custom Dagger-backed `WorkerFactory`; manifest disables `WorkManagerInitializer` (`tools:node="remove"`); cold start calls `scheduleReconcileAll()` for pending favorites
 
 **Key patterns demonstrated:**
-- Cache as source of truth — UI reads cache, network writes cache
-- `Flow<T>` from `@Query` for reactive updates
-- Optimistic writes: save original → write optimistic → try network → rollback + emit error on failure
-- WorkManager with `setUniqueWork(name)`, exponential backoff, network constraint
-- `supervisorScope` for partial loads
-- Typed domain errors — `NetworkUnavailable`, `NotFound`, `RateLimited`
-- `SharedFlow<ErrorEvent>` for user-visible error surfacing
+- Cache as source of truth — every screen observes `Flow` from Room, refresh is an explicit trigger
+- Ports & adapters at the storage boundary — `:storage-api` (contracts) vs `:storage-impl` (Room)
+- Domain vs. persistence models — dedicated `ProductEntity` / `FavoriteEntity` + mappers keep Room out of the domain
+- Optimistic writes with rollback — local mutation is durable → WorkManager schedules background sync → worker rolls back on terminal failure
+- Reactive `combine(products, favorites)` at the use case layer — joins two independent streams into `ProductListItem`
+- `@AssistedInject` for `CoroutineWorker`s + custom `WorkerFactory` bridging Dagger and WorkManager
+- Deterministic time via a `Clock` fun interface — `cachedAt` assertions stay stable in tests
+- Wide-boundary integration tests against an in-memory Room DB (Robolectric)
 
-**Reference:** `Offline-First Done Right — Local-First Data Design, Sync & Background Retry` deck + `Local-First Data Design` doc + `Diagrams — Offline-First.md`.
+**Reference:** `Offline-First Done Right — Local-First Data Design, Sync & Background Retry` deck + `Local-First Data Design.md` doc + `Diagrams — Offline-First.md`.
 
-**Try it yourself:** Add optimistic quantity updates to (a placeholder for) Cart. Handle the case where two rapid taps race.
+**Try it yourself:** Add a "recently viewed" list backed by a new port + Room table. Wire an optimistic mutation (tap product → row moves to the top instantly) and confirm the UI reacts without a network round-trip.
 
 ---
 
