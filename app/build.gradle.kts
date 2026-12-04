@@ -4,23 +4,31 @@ import java.util.Properties
 // composition root into :kernel and every feature into its own module. What lives here:
 //   * `Application` subclass + `MainActivity`
 //   * Top-level `NavHost` that wires routes to `feature-*` screens
-//   * BuildConfig for restdb credentials from `local.properties`
+//   * BuildConfig for restdb credentials and toggle overrides from `local.properties`
 //   * Launcher icon + `app_name` string
 //
-// Everything else — data, domain, decorators, ViewModels, theme — lives one module deeper.
+// Week 3B: no new production code, but this module now consumes :kernel's Dagger
+// [AppComponent] and its `toggles-impl.ToggleOverrides` instead of Week 3A's `KernelContainer`.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
 
-// Load local.properties to read restdb credentials without hardcoding them in Git.
+// Load local.properties to read restdb credentials + toggle overrides without hardcoding them
+// in Git. The `restdb.*` values are required for the app to talk to a backend at runtime;
+// `toggle.*` values are optional overrides that fall back to `Toggle.defaultValue`.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val restdbBaseUrl: String = localProps.getProperty("restdb.baseUrl") ?: "https://example-catalog.restdb.io/rest/"
 val restdbApiKey: String = localProps.getProperty("restdb.apiKey") ?: ""
+
+// Week 3B demo toggle: flipping this in `local.properties` and reinstalling swaps the
+// decorator chain in `CatalogModule` between Retrying(Logging(Real)) and Logging(Real).
+// Default matches `CatalogToggles.NetworkRetryEnabled.defaultValue = true`.
+val toggleNetworkRetry: Boolean = localProps.getProperty("toggle.networkRetryEnabled")?.toBoolean() ?: true
 
 android {
     namespace = "com.ahmedadeltito.catalog"
@@ -30,14 +38,17 @@ android {
         applicationId = "com.ahmedadeltito.catalog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0-week3a"
+        versionCode = 4
+        versionName = "0.4.0-week3b"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Surface restdb creds as BuildConfig constants — read at runtime, never checked in.
         buildConfigField("String", "RESTDB_BASE_URL", "\"$restdbBaseUrl\"")
         buildConfigField("String", "RESTDB_API_KEY", "\"$restdbApiKey\"")
+
+        // Toggle overrides. CatalogApp reads these when building `ToggleOverrides`.
+        buildConfigField("boolean", "TOGGLE_NETWORK_RETRY_ENABLED", toggleNetworkRetry.toString())
     }
 
     buildTypes {
@@ -76,15 +87,20 @@ android {
 
 dependencies {
     // ---- Kernel + features -----------------------------------------------------------------
-    // :app talks to :kernel for the container and to :feature-* for the screens it renders.
+    // :app talks to :kernel for the DI graph and to :feature-* for the screens it renders.
     // Notably, :app has NO dependency on :catalog-impl / :network-impl — that isolation is
-    // the whole point of Week 3A.
+    // the whole point of Week 3A + carried through 3B.
     implementation(project(":kernel"))
     implementation(project(":feature-list"))
     implementation(project(":feature-detail"))
     implementation(project(":feature-search"))
     implementation(project(":ui-common"))
-    implementation(project(":catalog-api"))       // for ProductId in the nav args
+    implementation(project(":catalog-api"))       // ProductId in the nav args
+
+    // Toggles + network config: :app builds the runtime values for @BindsInstance.
+    implementation(project(":toggles-api"))
+    implementation(project(":toggles-impl"))
+    implementation(project(":network-api"))
 
     // ---- Android runtime -------------------------------------------------------------------
     implementation(libs.androidx.core.ktx)

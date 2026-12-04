@@ -1,6 +1,10 @@
 // :catalog-api — pure Kotlin domain contract.
 // The rule that keeps everything downstream honest: NO Android imports, NO framework imports,
 // NO third-party dependencies beyond coroutines. If this file grows a new dep, it's a smell.
+//
+// Week 3B specifically: no Dagger. Use cases here are plain Kotlin classes; `:catalog-impl`'s
+// `CatalogModule` teaches Dagger how to build them via `@Provides` methods. That way this
+// module stays framework-free and can migrate to KMP in Week 6 without pulling Dagger along.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }

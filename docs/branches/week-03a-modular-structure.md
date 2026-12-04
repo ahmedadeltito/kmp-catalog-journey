@@ -176,7 +176,12 @@ container edit. Same for `:app` — it can autowire nav routes from a set of reg
 
 Also missing this week: `-plugin` and `-toggles` modules. Both make more sense with Dagger in
 place — a plugin needs a multibinding target, and a toggle module needs a scoped provider.
-Week 3B introduces both.
+Week 3B introduces `-toggles` (as `:toggles-api` + `:toggles-impl`) and bundles Dagger `@Module`
+code inside each `-impl` module so the branch can stay focused on Dagger concepts. **The full
+`-plugin` split — where DI wiring moves out of `-impl` into its own dedicated `-plugin` module
+per the taxonomy — lands in Week 5 (Hexagonal & Plugin Architecture)**, where the plugin story
+gets its full ceremony (cross-cutting plugins, `KernelPlugin<Dep, Component>` contract,
+`@IntoSet FeatureRegistration`).
 
 ---
 
@@ -212,8 +217,9 @@ Expected test breakdown (should match your run):
 ## Non-goals (deliberate)
 
 - **No Dagger.** Composition is still manual. Week 3B is what earns Dagger.
-- **No `-plugin` or `-toggles` modules.** They land in Week 3B where they can plug in to
-  something.
+- **No `-plugin` or `-toggles` modules.** `-toggles` lands in Week 3B; `-plugin` modules
+  (per the doc's 5-suffix taxonomy) land in Week 5, where the full hexagonal/plugin story
+  earns them.
 - **No feature-api / feature-impl split.** Features are single modules for now. Splitting a
   feature into its own api/impl pair is a Week 3B move that pairs naturally with Dagger
   subcomponents.

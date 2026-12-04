@@ -145,30 +145,34 @@ app/                        (thin — just the entry point)
 
 ### `week-03b-di-dagger` — DI + Dagger
 
-**Adds:** Replace manual DI with **proper Dagger 2 wiring**. FeatureDependencies factory, multibindings, custom scopes.
+**Adds:** Replaces Week 3A's hand-rolled `KernelContainer` with a Dagger 2 `@Component`. Feature ViewModels register themselves into a shared map — the kernel stops caring about them individually. Introduces the first `-api`/`-impl` pair for feature toggles.
 
-Changes per feature:
-```
-product-catalog-plugin/
-├── ProductCatalogFeatureDependencies.kt        (interface — what feature needs from kernel)
-├── ProductCatalogFeatureDependenciesFactory.kt (bridge from kernel to feature)
-├── ProductCatalogFeatureComponent.kt           (Dagger @Component)
-├── ProductCatalogFeatureModule.kt              (Dagger @Module)
-└── ProductCatalogFeatureRegistration.kt        (adds to kernel Set<FeatureRegistration>)
-```
+**New modules (11 → 14):**
+- `:di-core` — Android library holding `@ViewModelKey` (custom `@MapKey`) and `AppViewModelFactory` (reads the multibinding map)
+- `:toggles-api` — pure Kotlin `Toggle<T>` + `Toggles` interface + `CatalogToggles` typed registry
+- `:toggles-impl` — pure Kotlin `InMemoryToggles` + `TogglesModule`
+
+**Existing modules that gained Dagger:**
+- `:kernel` — `AppComponent` (the one `@Component`) + `LoggingModule`; `KernelContainer` **deleted**
+- `:catalog-impl` — `CatalogModule` (decorator-chain via `@Qualifier`, use case bindings, toggle-gated retry)
+- `:network-impl` — `NetworkModule` binds `ServiceFactory` to Retrofit
+- `:feature-list` / `:feature-search` — VMs get `@Inject constructor`, one-liner `FeatureModule` binds them into the shared map
+- `:feature-detail` — VM uses `@AssistedInject` for the runtime `productId` (nav arg)
+- `:app` — `CatalogApp` builds `DaggerAppComponent`; `AppNavigation` uses `AppViewModelFactory`
 
 **Key patterns demonstrated:**
-- Constructor injection (`@Inject constructor(...)`) everywhere
-- `@Binds` vs `@Provides` (correct usage of each)
-- Custom scopes: `@KernelScope` (Singleton alias), `@FeatureScope` per feature
-- Custom qualifiers (`@IoDispatcher`, `@MainDispatcher` — no `@Named("string")`)
-- Multibindings — `@IntoSet` for features, `@IntoMap` for deep links
-- Component composition — `dependencies = [FeatureDeps::class]` for feature isolation
-- `@BindsInstance` for runtime values
+- Constructor injection (`@Inject constructor(...)`) for feature ViewModels
+- `@Binds` vs `@Provides` — `@Binds` for pure interface→impl (one-liner), `@Provides` when the body has real work
+- `@Qualifier` for typed disambiguation of same-type bindings (`@Real` vs `@Logged` `ProductRepositoryPort`)
+- Multibindings — `@IntoMap` + `@ViewModelKey(VM::class)` — this is the plugin pattern for VMs
+- `@AssistedInject` + `@AssistedFactory` — VMs that need runtime args (e.g. `productId`)
+- `@BindsInstance` in `@Component.Factory` for runtime values (`HttpClientConfig`, `ToggleOverrides`)
+- `@Singleton` scope (the only scope this week) — custom scopes wait for the pain to justify them
+- Keeping `:catalog-api` **Dagger-free** — use cases stay plain Kotlin, `CatalogModule` provides them
 
 **Reference:** `Dependency Injection & Dagger — DI in a Plugin Architecture` deck + `Dependency Boundaries` doc + `Diagrams — DI & Dagger.md`.
 
-**Try it yourself:** Replace `Set<FeatureRegistration>` with `Map<String, FeatureRegistration>` using `@IntoMap`. Compare the trade-offs.
+**Try it yourself:** Add a `:feature-trending` module with `TrendingViewModel @Inject constructor(...)` + `TrendingFeatureModule` binding it via `@IntoMap @ViewModelKey`. Add one line to `AppComponent(modules = [..., TrendingFeatureModule::class])`. Confirm you never touched a factory method in `:kernel`.
 
 ---
 
@@ -201,17 +205,28 @@ New:
 
 ### `week-05-hexagonal-plugin` — Hexagonal + Plugin Architecture
 
-**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests.
+**Adds:** Cart feature (with **cross-feature port to catalog**) + formalize ports & adapters + 2 plugins + contract tests. **Opens with the `-impl` → `-plugin` refactor** that Week 3B deferred.
 
-New:
+**Refactor (before the new features land):**
+- Extract every Week 3B `@Module` out of its `-impl` counterpart into a dedicated `-plugin` sibling:
+  - `:catalog-plugin` (holds `CatalogModule`; `:catalog-impl` becomes Dagger-free)
+  - `:network-plugin` (holds `NetworkModule`)
+  - `:toggles-plugin` (holds `TogglesModule`)
+  - `:feature-list-plugin`, `:feature-search-plugin`, `:feature-detail-plugin`
+- After the refactor, `-impl` modules match the taxonomy from `Hexagonal & Plugin Architecture in Mobile.md`: pure adapters, zero Dagger. This is what unlocks the Week 6 KMP migration of `:catalog-impl` into `commonMain`.
+
+New (built on top of the refactor):
 - `features/cart-feature/`, `cart-plugin/`, `cart-toggles/`
 - `shared-api/` — cross-feature ports (`ProductLookupPort`, `AnalyticsEventsPort`)
 - `plugins/analytics-events-plugin/` — collects events from all features via `@IntoSet`
 - `plugins/deep-links-plugin/` — routes deep links via `@IntoMap<String, DeepLinkHandler>`
+- `KernelPlugin<Dependency, Component>` contract from doc §6.1
 - Contract tests for every port with ≥2 implementations
 - `TestKernelComponent` in `test-utils` module
 
 **Key patterns demonstrated:**
+- The `-impl` → `-plugin` split — Dagger stays out of pure adapters, DI wiring lives in its own module
+- The `KernelPlugin<Dep, Component>` contract — a uniform plugin shape for every core library
 - Cross-feature communication ONLY through shared-api ports (never direct feature-to-feature import)
 - Contract tests: same abstract test class runs against fake AND real implementations
 - Plugin architecture — behavior added by adding a plugin module, no central registry to edit

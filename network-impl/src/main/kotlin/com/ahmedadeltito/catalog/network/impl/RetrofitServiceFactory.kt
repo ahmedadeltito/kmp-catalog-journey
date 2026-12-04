@@ -8,6 +8,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
 /**
  * Retrofit-backed [ServiceFactory]. Constructs OkHttp + Retrofit once; every `create<T>()`
@@ -16,7 +17,7 @@ import java.util.concurrent.TimeUnit
  * The restdb-specific bit (the `x-apikey` header) is an interceptor here rather than
  * `@Header` on every endpoint — new endpoints in :catalog-impl don't have to remember it.
  */
-class RetrofitServiceFactory(
+class RetrofitServiceFactory @Inject constructor(
     private val config: HttpClientConfig
 ) : ServiceFactory {
 

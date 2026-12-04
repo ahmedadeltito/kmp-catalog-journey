@@ -24,7 +24,8 @@ class ProductDetailViewModelTest {
         repo: FakeProductRepository,
         productId: ProductId
     ): ProductDetailViewModel =
-        ProductDetailViewModel(productId, GetProductUseCase(repo))
+        // VM's assisted-inject constructor takes a raw String — see the class comment for why.
+        ProductDetailViewModel(productId.value, GetProductUseCase(repo))
 
     @Test
     fun `moves to Loaded on happy path`() = runTest {

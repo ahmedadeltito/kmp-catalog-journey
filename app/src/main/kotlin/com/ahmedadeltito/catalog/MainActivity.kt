@@ -10,11 +10,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val container = (application as CatalogApp).container
+        val component = (application as CatalogApp).component
 
         setContent {
             CatalogTheme {
-                AppNavigation(container = container)
+                AppNavigation(component = component)
             }
         }
     }

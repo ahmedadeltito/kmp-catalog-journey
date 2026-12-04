@@ -10,7 +10,7 @@ By the final branch, this is a **Kotlin Multiplatform** app with **shared UI on 
 
 **Language:** Kotlin, then Kotlin Multiplatform + a minimal SwiftUI shell.
 
-> **You are on `week-03a-modular-structure`.** Same 80 tests, same three screens — but the single `:app` module has been split into eleven modules following the course's suffix-based taxonomy (`-api`/`-impl`/`-feature` + shared `:kernel`/`:ui-common`/`:testing`). Zero behavioural change; the diff is the lesson. Read [`docs/branches/week-03a-modular-structure.md`](docs/branches/week-03a-modular-structure.md) for the full walkthrough.
+> **You are on `week-03b-di-dagger`.** Same three screens, same 103 tests from Week 3A (plus 7 for the new DI plumbing = 113 total), but the hand-rolled `KernelContainer` is now a Dagger `@Component`. Every feature registers itself via multibindings (`@IntoMap @ViewModelKey`), the detail VM uses `@AssistedInject` for its runtime `productId`, and a new `:toggles-api`/`:toggles-impl` pair gates the network-retry decorator. **11 → 14 modules.** Read [`docs/branches/week-03b-di-dagger.md`](docs/branches/week-03b-di-dagger.md) for the full walkthrough.
 
 ---
 
@@ -66,7 +66,7 @@ Nine branches, cumulative. Each branch has everything from previous weeks PLUS t
 | [`week-01-feature-design`](../../tree/week-01-feature-design) | Product List + Product Detail | Feature design principles in a single module — SOLID, UDF, testability |
 | [`week-02-design-patterns`](../../tree/week-02-design-patterns) | Search feature + State pattern in detail | Real-world design patterns (Strategy, State, Factory, Decorator) |
 | [`week-03a-modular-structure`](../../tree/week-03a-modular-structure) | Multi-module refactor | The 5-suffix taxonomy (`-feature`/`-plugin`/`-toggles` + `-api`/`-impl`) |
-| [`week-03b-di-dagger`](../../tree/week-03b-di-dagger) | Proper Dagger wiring | FeatureDependencies factory, multibindings, scopes |
+| [`week-03b-di-dagger`](../../tree/week-03b-di-dagger) | Dagger @Component + `:di-core` + `:toggles-*` | DI/inversion, `@Provides`/`@Binds`/`@Qualifier`, multibindings, `@AssistedInject`, `@BindsInstance` |
 | [`week-04-offline-first`](../../tree/week-04-offline-first) | Favorites + Room cache + WorkManager | Local-first data, optimistic updates with rollback, sync |
 | [`week-05-hexagonal-plugin`](../../tree/week-05-hexagonal-plugin) | Cart (cross-feature) + Plugins | Ports & adapters, contract tests, plugin architecture |
 | [`week-06-kmp-adoption`](../../tree/week-06-kmp-adoption) | `product-catalog-shared` KMP module | Sharing domain logic between Android and iOS |
@@ -135,21 +135,26 @@ kmp-catalog-journey/
 │   └── branches/
 │       ├── week-01-feature-design.md
 │       ├── week-02-design-patterns.md
-│       └── week-03a-modular-structure.md    ← this branch, explained
+│       ├── week-03a-modular-structure.md
+│       └── week-03b-di-dagger.md            ← this branch, explained
 │
-├── app/                               ← thin Android application shell (MainActivity, nav, Application)
-├── kernel/                            ← the composition root (KernelContainer + AndroidLogSink)
+├── app/                               ← thin Android application shell (Application, MainActivity, NavHost)
+├── kernel/                            ← the composition root (AppComponent, LoggingModule, AndroidLogSink)
+├── di-core/                           ← shared DI vocabulary (AppViewModelFactory, @ViewModelKey)
 ├── ui-common/                         ← theme + ProductImage + shared UI helpers
 │
-├── feature-list/                      ← Product List screen + ViewModel
-├── feature-detail/                    ← Product Detail screen + StockCta + ViewModel
-├── feature-search/                    ← Search screen + ViewModel
+├── feature-list/                      ← Product List screen + ViewModel + ListFeatureModule (Dagger)
+├── feature-detail/                    ← Product Detail + StockCta + @AssistedInject VM
+├── feature-search/                    ← Search screen + ViewModel + SearchFeatureModule (Dagger)
 │
-├── catalog-api/                       ← pure Kotlin: domain models + ports + use cases
-├── catalog-impl/                      ← pure Kotlin: ProductRepository + decorators + DTO + mapper
+├── catalog-api/                       ← pure Kotlin: domain models + ports + use cases (Dagger-free)
+├── catalog-impl/                      ← pure Kotlin: ProductRepository + decorators + CatalogModule
 │
 ├── network-api/                       ← pure Kotlin: ServiceFactory contract
-├── network-impl/                      ← pure Kotlin: Retrofit + OkHttp + Moshi (isolated here)
+├── network-impl/                      ← pure Kotlin: Retrofit + OkHttp + Moshi + NetworkModule
+│
+├── toggles-api/                       ← pure Kotlin: Toggle<T> + Toggles interface + CatalogToggles registry
+├── toggles-impl/                      ← pure Kotlin: InMemoryToggles + TogglesModule
 │
 └── testing/                           ← pure Kotlin: SampleProducts + FakeProductRepository + MainDispatcherRule
 ```
